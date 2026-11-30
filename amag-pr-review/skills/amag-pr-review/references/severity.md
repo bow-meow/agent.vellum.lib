@@ -182,3 +182,15 @@ changes nothing about what is reviewed, posted or approved. Report it as an Info
 - A field left at its default on one load path when no code reads it and that path already leaves the
   same object's matching fields at their defaults: the new field follows a gap that predates the
   change. Raise it only when something reads the field.
+- Missing try/finally around cleanup calls whose client returns error results instead of throwing.
+  Check the client's error contract before asking for a guard.
+- Replacing correct, tested concurrency code with an alternative of similar size when the finding names
+  no defect in the current code, only that another shape is possible.
+- An input normalisation mismatch (a prefix, letter case) for a form that validation elsewhere already
+  rejects, so the mismatched input can never reach the code.
+- A quadratic lookup over collections whose realistic size is small, when the finding itself says the
+  size wasn't measured. Raise it with a realistic size that makes it slow.
+- A missing test for a branch whose loss only makes a message more generic, and whose selector the
+  compiler checks.
+- Untracked local files in the working tree reported as added to the change: check they're staged or
+  committed first.
