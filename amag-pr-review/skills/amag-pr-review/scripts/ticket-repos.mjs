@@ -31,8 +31,10 @@ export function ticketKeyOf(path) {
   return m ? m[1].toUpperCase() : null;
 }
 
+// get-url applies url.<base>.insteadOf, so an SSH remote can come back on Bitbucket's ssh. or
+// altssh. host (port 443) rather than bitbucket.org.
 export function repoSlug(remoteUrl) {
-  const m = remoteUrl.trim().match(/^(?:git@bitbucket\.org:|ssh:\/\/git@bitbucket\.org\/|https:\/\/(?:[^@/]+@)?bitbucket\.org\/)([^/]+\/[^/]+?)(?:\.git)?\/?$/);
+  const m = remoteUrl.trim().match(/^(?:git@(?:(?:alt)?ssh\.)?bitbucket\.org:|ssh:\/\/git@(?:(?:alt)?ssh\.)?bitbucket\.org(?::\d+)?\/|https:\/\/(?:[^@/]+@)?bitbucket\.org\/)([^/]+\/[^/]+?)(?:\.git)?\/?$/);
   return m ? m[1] : null;
 }
 

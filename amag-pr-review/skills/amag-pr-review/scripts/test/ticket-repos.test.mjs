@@ -88,6 +88,12 @@ test('repoSlug handles scp-style, ssh:// and https remotes', () => {
   assert.equal(repoSlug('https://github.com/x/y.git'), null);
 });
 
+test('repoSlug handles Bitbucket SSH hosts an insteadOf rewrite produces', () => {
+  assert.equal(repoSlug('git@ssh.bitbucket.org:amag/esg-core.git'), 'amag/esg-core');
+  assert.equal(repoSlug('ssh://git@altssh.bitbucket.org:443/amag/esg-core.git'), 'amag/esg-core');
+  assert.equal(repoSlug('git@evilbitbucket.org:amag/esg-core.git'), null);
+});
+
 test('closestBase sees nested release/x/y branches', () => {
   const { dir, g, commit } = gitRepo();
   commit('A'); const b = commit('B'); const c = commit('C');
