@@ -31,7 +31,8 @@ const S = [...Object.values(LABEL), ...OLD_STATUSES].join('|');
 const fromLabel = token => Object.keys(LABEL).find(k => LABEL[k] === token) ?? token;
 // The posted header names no model: the footer does, and a header alone (a human's look-alike) isn't ours.
 const HEAD_RE = new RegExp(`^\\s*\\S+ \\*\\*(?:([^*·\\n]+?) · )?(${Object.values(LABEL).join('|')})\\*\\*[ \\t]*(?:\\n|$)`);
-const FOOTER_RE = /\n[ \t]*_AI review · ([^_\n]+)_\s*$/;
+// Comments posted before the verdict line was dropped end `**Blocking:** yes|no` above the footer.
+const FOOTER_RE = /\n(?:[ \t]*\*\*Blocking:\*\* (?:yes|no)[ \t]*\n\s*)?[ \t]*_AI review · ([^_\n]+)_\s*$/;
 // Headers posted before the footer existed; emoji, reviewer, confidence and token parts optional.
 const OLD_HEADER_RE = new RegExp(`^\\s*(?:\\S+ )?\\*\\*(${S})\\*\\* · (?:🤖 )?AI:(.+?)(?: · 🔎 [^·\\n]+?)?(?: · 🎯 [^·\\n]+?)?(?: · 🪙 [^\\n]*)?\\s*(?:\\n|$)`);
 // Comments posted before the header format; still ours, so incremental re-review keeps tracking them.
@@ -69,10 +70,10 @@ export function stripHeader(text) {
   return s.replace(OLD_HEADER_RE, '').replace(LEGACY_RE, '').trim();
 }
 
-export function formatComment({ status, model, area = NO_AREA, issue, impact = '', unconfirmed = '', fix = '', blocking = false }) {
+export function formatComment({ status, model, area = NO_AREA, issue, impact = '', unconfirmed = '', fix = '' }) {
   if (!STATUSES.includes(status)) throw new Error(`unknown status "${status}"`);
   const head = header(status, area);
-  const foot = blocking ? `**Blocking:** ${status === 'change' ? 'yes' : 'no'}\n\n${footer(model)}` : footer(model);
+  const foot = footer(model);
   const text = v => String(v ?? '').trim();
   const labelled = [['Impact', impact], ['Not confirmed', unconfirmed], ['Fix', fix]].filter(([, v]) => text(v));
   // A note or a follow-up reply is a single statement, so it goes in without labels.

@@ -51,12 +51,11 @@ test('formatComment puts a multi-line part, such as a code snippet, below its la
     `🔎 **Review · change needed**\n\n**Issue:** i\n\n**Impact:** b\n\n**Fix:**\n\n${fix}\n\n_AI review · m_`);
 });
 
-test('formatComment puts the blocking verdict above the footer when asked: yes for a change, no for a note', () => {
-  assert.equal(formatComment({ status: 'change', model: 'm', issue: 'i', impact: 'b', fix: 'f', blocking: true }),
-    '🔎 **Review · change needed**\n\n**Issue:** i\n\n**Impact:** b\n\n**Fix:** f\n\n**Blocking:** yes\n\n_AI review · m_');
-  assert.equal(formatComment({ status: 'note', model: 'm', issue: 'Scope creep.', blocking: true }),
-    '🔎 **Review · note**\n\nScope creep.\n\n**Blocking:** no\n\n_AI review · m_');
-  assert.doesNotMatch(formatComment({ status: 'change', model: 'm', issue: 'i', impact: 'b' }), /Blocking/);
+test('a comment posted with the old blocking verdict line is still ours, and stripHeader drops the line', () => {
+  const body = '🔎 **Review · change needed**\n\n**Issue:** i\n\n**Impact:** b\n\n**Blocking:** yes\n\n_AI review · m_';
+  assert.deepEqual(parseHeader(body), { status: 'change', model: 'm', area: 'Review' });
+  assert.equal(stripHeader(body), '**Issue:** i\n\n**Impact:** b');
+  assert.equal(stripHeader('🔎 **Review · note**\n\nScope creep.\n\n**Blocking:** no\n\n_AI review · m_'), 'Scope creep.');
 });
 
 test('formatComment leaves a note or follow-up unlabelled', () => {
