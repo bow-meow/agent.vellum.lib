@@ -17,9 +17,14 @@ check each claim against the code wherever it lives, not only the code next to i
 - Doc comments promising a property the body doesn't provide: de-duplicated, ordered, thread-safe,
   "only for diagnostics" on a helper whose result now gates an action, an overload's exception list
   shorter than the one it delegates to.
-- A doc comment several paragraphs long on a short member, narrating its design or timing reasons:
-  check the comment rules in the repo's guides (at the root and in each touched directory), and move
-  each reason next to the line it explains.
+- A doc comment of more than one line on a constant, field or short member, or one narrating its
+  design or timing reasons: check the comment rules in the repo's guides (at the root and in each
+  touched directory) for a length limit or a rename-instead rule, and move each reason next to the
+  line it explains.
+- Descriptions that ship as public API docs (attributes or comments a generator copies into an SDK
+  or API reference) worded as how the server decides the case (a record it keeps, a flag, a table it
+  reads): the caller can't see or act on that. Check the guides for a caller's-view rule, and ask for
+  what the case means to the caller and what they do about it.
 - Lifecycle descriptions (what is recorded or cleaned up on success, failure, cancel): trace each
   write path for each outcome and compare.
 

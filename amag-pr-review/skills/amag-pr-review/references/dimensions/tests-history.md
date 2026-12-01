@@ -60,9 +60,10 @@ code and wiring. Size decides nothing: one line changing how money rounds is a r
   (CLAUDE.md, a contributing guide) at the root and in the test's directories, and check the test
   follows them (a rule asking for plain function tests with no mocks, and the test stands up a DI
   container with stand-in services).
-- **Shared fixture setup** (a base class, an assembly-wide setup): a requirement the change adds there
-  (a seeded record, a permission level, a running service) now fails every fixture that inherits it,
-  including ones that never use it. Move the requirement to the fixtures that need it.
+- **Shared fixture setup** (a base class, an assembly-wide or one-time fixture setup): a requirement
+  the change adds there (a seeded record, a permission level, a running service, a precondition it
+  skips or ignores on) now fails or skips every test under it, including ones that never use it, and
+  a skip still reads as a passing run. Move the requirement, or the skip, to the tests that need it.
 - **Tests that change data they didn't create** (an existing role's permission, a seeded user's enabled
   flag, a pre-existing record they move or attach their own rows to, such as the first row a query
   returns) and restore it in `finally` or teardown: a killed run leaves it changed, and later runs pass

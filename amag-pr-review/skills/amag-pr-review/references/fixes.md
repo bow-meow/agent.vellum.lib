@@ -152,6 +152,13 @@ judging an applied one. Each line below comes from a fix of ours that later turn
   object's other members that still reach the failed resource (a flush, a dispose) fail the old way.
   Catch its type where it is rethrown with the same cleanup and answer, and quiet every member that
   touches the resource once it has failed.
+- A skip or ignore in one-time fixture setup for a precondition only some of the fixture's tests
+  depend on (a release they take, a record they change): every other test is skipped with them and
+  the run still reads as passing. Record the precondition in setup and skip in the tests that need it.
+- Wording for a public API description (one a generator copies into SDK or API docs) taken from how
+  the server decides the case (a record it keeps, a flag it sets): callers read it as the contract and
+  can't act on it. Say what the case means to the caller and what they do, as precisely as the
+  internal wording.
 - A re-check added before a confirmed action that drops the items no longer valid, with a bare return
   when none are left: the action the user confirmed silently does nothing. Tell the user when the
   re-check empties the list.
