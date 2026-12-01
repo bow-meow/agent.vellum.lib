@@ -194,3 +194,5 @@ changes nothing about what is reviewed, posted or approved. Report it as an Info
   compiler checks.
 - Untracked local files in the working tree reported as added to the change: check they're staged or
   committed first.
+- A migration or upgrade concern about data that only an unreleased build of the same feature could
+  have created: no installed system holds it, so there is nothing to migrate.
