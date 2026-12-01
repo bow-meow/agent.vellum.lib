@@ -47,7 +47,10 @@ decides which ones the ticket asked for.
   already mid-task. "It was always meant to run" is not evidence that it is right.
 - **Replaced or removed code**: list what the old branch, option or command did besides its main job
   (cleared a saved record, reset a flag, released something, logged) and check the replacement still
-  does it, or that dropping it was intended.
+  does it, or that dropping it was intended. A removed path that put stale state right (a refresh when
+  a screen opens, a fallback that clears a stuck state when a later signal arrives) needs more: list
+  each failure it healed (an event lost while still connected, the other side restarting) and name what
+  heals it now. One that nothing heals any more is a finding even when the removal was deliberate.
 
 - **"The old worst case was just as bad" is not a reason to skip.** Compare how often each case is
   reached, not only its worst form: a change that turns a rare path into the normal one (a long stop

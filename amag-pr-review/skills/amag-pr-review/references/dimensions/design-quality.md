@@ -4,7 +4,9 @@
 1. List every mechanism the change adds: a helper, service, storage or config access, initializer or
    startup hook, retry loop, cache, event wiring, error-handling or logging shape.
 2. For each one, grep the whole repo (not just the file or the diff) for code doing the same job under
-   any name, and check the repo's CLAUDE.md for a ratified way. Count the sites using each shape.
+   any name, and check the repo's guides for a ratified way: CLAUDE.md at the root and in every
+   directory on the path to the changed file, where a subsystem keeps its own conventions. Count the
+   sites using each shape.
 3. Each mechanism whose peer works differently gets a verdict, weighing: a case one handles that the
    other misses, the documented convention, the number of sites, framework direction (deprecated
    APIs), simplicity. The verdict is one of:

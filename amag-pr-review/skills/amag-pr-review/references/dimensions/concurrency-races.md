@@ -38,6 +38,10 @@ Races are subtle: name the exact interleaving (thread/request/message A does X, 
     instance takes over): the stopping side's waits return cancelled, and code after them that records
     an outcome (a health or status flag, an alert, an audit row) reports a failure for work still
     running under the new owner. Check what each report after a wait does when the stop ended it.
+  - A query served while startup is still restoring state (resuming interrupted work, loading a cache,
+    replaying a log) answers without what isn't restored yet, and a client that takes the reply as the
+    whole state drops work that is still running. Check the reply says "not known yet" (null, a 503, a
+    ready flag) until the restore ends, and that the client keeps its state and asks again.
   - A bounded queue whose producer waits while it is full: list what else the producer thread does
     (request or event handling, a watchdog or heartbeat, a message pump). A consumer that only slows
     paces the producer, which may be intended. One that stalls (a lock, a call that never returns)
