@@ -123,6 +123,16 @@ stands out. Each step is numbered and has a Why column beside it, and the page c
 for branches and a table of rig results. Each page starts from a template in the skill, so every
 ticket's diagrams look the same in light and dark.
 
+### `security-audit`
+Reviews a codebase for vulnerabilities that cross a real trust boundary, and gives the source
+evidence, a safe reproduction, a priority and the smallest fix for each. By default it is guidance
+for a security question or a focused review. Ask for a full audit or pen test and it runs six
+phases: reconnaissance, hunting led by a coverage ledger, a fresh verifier trying to disprove each
+candidate, a `findings.json` checked against its schema, independent re-verification, and a
+report. The full run starts many agents and writes its files into the repo it audits. Copied
+unchanged from [Cloudflare's security-audit skill](https://github.com/cloudflare/security-audit-skill).
+MIT licensed.
+
 ## Layout
 
 ```

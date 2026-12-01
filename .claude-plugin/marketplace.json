@@ -63,6 +63,11 @@
       "name": "change-diagrams",
       "source": "./change-diagrams",
       "description": "Diagram a code change — a bug fix, a feature or a refactor — as one Artifact page: before/after sequence figures with lanes, numbered steps and a Why column, flow figures and a rig-results table, all from one house template that works in light and dark."
+    },
+    {
+      "name": "security-audit",
+      "source": "./security-audit",
+      "description": "Source-first security review of a codebase, API, service or library — guidance for focused questions by default, and a six-phase audit with isolated hunters, independent verifiers and a schema-checked findings report when you ask for a full audit or pen test. From Cloudflare's security-audit skill."
     }
   ]
 }

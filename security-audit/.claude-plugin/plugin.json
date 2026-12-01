@@ -1,0 +1,8 @@
+{
+  "name": "security-audit",
+  "description": "Source-first security review of a codebase, API, service or library — guidance for focused questions by default, and a six-phase audit with isolated hunters, independent verifiers and a schema-checked findings report when you ask for a full audit or pen test. From Cloudflare's security-audit skill.",
+  "author": {
+    "name": "bow-meow"
+  },
+  "license": "MIT"
+}
