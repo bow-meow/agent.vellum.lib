@@ -152,3 +152,10 @@ judging an applied one. Each line below comes from a fix of ours that later turn
   object's other members that still reach the failed resource (a flush, a dispose) fail the old way.
   Catch its type where it is rethrown with the same cleanup and answer, and quiet every member that
   touches the resource once it has failed.
+- A re-check added before a confirmed action that drops the items no longer valid, with a bare return
+  when none are left: the action the user confirmed silently does nothing. Tell the user when the
+  re-check empties the list.
+- A new reason to leave items out of an operation added where the operation's list is built, without
+  finding the values worked out from the old set (counts, warnings, which options are enabled): they
+  now describe items the operation won't touch. List every value derived from that set and derive each
+  from the new one.

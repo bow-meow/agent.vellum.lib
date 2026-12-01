@@ -123,6 +123,13 @@
 - A local copy of an entity rebuilt after a write from the request rather than the reply: check every
   derived field (counts, totals, flags) is recomputed or cleared with the fields the write changed. One
   carried over from before the write contradicts its neighbours.
+- A user-confirmed action (a dialog's OK, a submit) that filters its work again after the
+  confirmation and returns when nothing is left: the user asked for something and nothing happens,
+  with no word why. Check every return after the confirmation tells the user, or keeps the action open.
+- A rule that leaves items out of an operation (an eligibility check, a skip reason) while values shown
+  about the same selection (a count, a mixed-kinds warning, whether an option is enabled) are worked
+  out from the unfiltered set: the screen warns or disables over items that will never be sent. Check
+  each such value comes from the same set the operation acts on.
 - State recorded from per-item events (the item the user dragged, the rows an event lists as changed)
   when the action also moves other items as a side effect, or read while a responsive view shows a
   reduced form (single column, collapsed, scaled) and written back into the full-size model. Check what
