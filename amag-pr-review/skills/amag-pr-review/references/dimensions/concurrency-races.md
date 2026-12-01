@@ -33,7 +33,8 @@ Races are subtle: name the exact interleaving (thread/request/message A does X, 
     failure after a soft stop as a cancel, with the cancel exit code. Check what each check means.
     A follow-up that must run once a side effect has started (a restart hint, a cleanup, a state
     write) placed after the awaited call is skipped when cancellation lands mid-call; it belongs in
-    a `finally` keyed on "started".
+    a `finally` keyed on "started". Keyed on the call returning, or on an id taken from its return
+    value, it is skipped the same way when the call commits and then throws.
   - A stop that hands work to another owner (a shutdown whose work a restart resumes, a lease another
     instance takes over): the stopping side's waits return cancelled, and code after them that records
     an outcome (a health or status flag, an alert, an audit row) reports a failure for work still

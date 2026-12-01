@@ -166,3 +166,14 @@ judging an applied one. Each line below comes from a fix of ours that later turn
   finding the values worked out from the old set (counts, warnings, which options are enabled): they
   now describe items the operation won't touch. List every value derived from that set and derive each
   from the new one.
+- Cleanup of a partial write (delete what this operation stored, roll back what it started) keyed on
+  the write call returning, or on an id read from its return value: a call that commits and then
+  throws (cancelled while awaiting an acknowledgement, or while removing what it replaced) leaves a
+  committed write with no key, and the cleanup skips it. Key the cleanup on an id fixed before the
+  call (one the caller generates, or one the library stamps onto the request before writing) and
+  confirm it against what is stored.
+- A line-ending normalisation (`git add --renormalize`, a `.gitattributes` change) as the fix for a
+  whole-file line-ending diff, without checking git treats the file as text: a stray lone CR or NUL
+  makes git classify it as binary, normalisation skips it and the churn stays. Check
+  `git ls-files --eol` (`-text` in the index column means binary), remove the stray byte, then
+  normalise.
