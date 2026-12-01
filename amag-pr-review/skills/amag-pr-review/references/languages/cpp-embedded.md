@@ -25,6 +25,19 @@
 - `TerminateThread` on a thread that can be inside the heap, the loader or a managed runtime: a lock
   it held stays held, and whatever runs after the kill (more teardown, a runtime drain, process exit)
   can hang. Check what runs after it, and whether a join moved earlier took its timeout kill with it.
+- Arithmetic on a length, offset or count from a frame, file or peer before an allocation, copy or
+  index: `a - b` with `b > a`, `count * size`, 64-bit narrowed to 32, a `-1` sentinel becoming a huge
+  size. Check against the worst value the parser accepts, after headers, padding and terminators.
+- Bytes, elements and wire units mixed between parse, check, allocation and copy: a bounds check in
+  the same wrong unit as the allocation still overflows.
+- Struct padding or partly filled buffers sent over the network or IPC, hashed or logged: the unset
+  bytes leak memory contents.
+- A value read twice from memory a peer can change (shared memory, DMA or IPC buffers): checked on the
+  first read, used on the second. Copy it once, then check and use the copy.
+- An owner freed while a callback, timer, iterator or cached raw pointer can still reach it. Every
+  close, cancel and error path has to detach observers before the free, not only the normal path.
+- A service running as SYSTEM or root that loads a library, plugin or helper by bare name, or from a
+  path a lower-trust user can write: the search order lets that user's file load instead.
 
 ## Team history
 - Firmware C style (esg-ng-core-m33, esg-ng-ipc): m_ prefix for module-scope variables (not s_), parenthesised return values, brackets around each operand of compound conditions, C-style comments, (void) in parameterless definitions, _t suffix on types, stdint types, camelCase variables and PascalCase functions, continuation lines indented parent+8.

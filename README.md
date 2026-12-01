@@ -79,6 +79,8 @@ Reviews a Bitbucket pull request, or your own ticket worktree under `C:\repos\ti
 you push. Opus reviewers each take one dimension (correctness, concurrency, SQL, security, tests and
 more), a verify pass drops what doesn't hold up, and re-reviewing a PR only looks at the files changed
 since the last review. Built around AMAG's Symmetry and Sentinel repos and the `C:\repos` layout.
+The messaging, data-isolation and memory-safety lines in its security and C++ checklists are
+condensed from `security-audit`'s attack classes.
 
 Needs the same Bitbucket variables as `amag-pr-respond`. If your API token lacks `read:user`, also
 set `BITBUCKET_ACCOUNT_ID`.
