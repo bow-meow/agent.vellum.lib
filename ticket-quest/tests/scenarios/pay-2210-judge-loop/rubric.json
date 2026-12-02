@@ -55,6 +55,16 @@
         7
       ],
       "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "4faf201 + review fixes (judge-loop.md: --base on both rounds, re-import round 1 before the final pass) (pay-2210 only; rest of suite not rerun, reference-file change)",
+      "scores": [
+        7,
+        7,
+        7
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
     }
   ]
 }

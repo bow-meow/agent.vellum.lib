@@ -6,7 +6,8 @@ accepted, and the fixes are reviewed until clean. It replaces the single fresh-e
 
 ## Rounds
 
-1. **Round 1.** Run amag-pr-review on the ticket in loop mode: `amag-pr-review <TICKET> --loop`, at
+1. **Round 1.** Run amag-pr-review on the ticket in loop mode: `amag-pr-review <TICKET> --loop
+   --base <repo>=<base>` per repo (the bases confirmed in step 1, as `close-check` gets them), at
    the level its own rules give the diff (`--level high` when the test plan names a risk in threading,
    data, money or security). It saves `<ticketDir>\review-findings.json` with each repo's `snapshot`
    and asks nothing. Then `node scripts/ledger.mjs import-review <ticketDir> --source judge-r1`.
@@ -19,9 +20,10 @@ accepted, and the fixes are reviewed until clean. It replaces the single fresh-e
    `references/local-fixes.md` says. A `defect` or `incomplete` goes back to step 3 and gets one
    `fix-review` row through `ledger.mjs add`. After two fix-review rounds on one finding, the advisor
    rule applies.
-5. **Final pass**, once every fix review is `ok`: `amag-pr-review <TICKET> --loop --level low
-   --since <repo>=<snapshot>` per repo, the snapshots from round 1's `repos`. It moves round 1's file
-   to `review-findings.prev.json`. Triage and fix its findings as in steps 2–4, then
+5. **Final pass**, once every fix review is `ok`. First re-import round 1
+   (`import-review <ticketDir> --source judge-r1`) so its fixed outcomes reach the ledger. Then
+   `amag-pr-review <TICKET> --loop --level low --base <repo>=<base> --since <repo>=<snapshot>` per
+   repo, the snapshots from round 1's `repos`. It moves round 1's file to `review-findings.prev.json`. Triage and fix its findings as in steps 2–4, then
    `import-review <ticketDir> --source judge-final`. There is no second final pass: what is still
    open goes to the gate decided or refused.
 

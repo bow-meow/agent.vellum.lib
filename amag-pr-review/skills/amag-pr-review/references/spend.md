@@ -68,7 +68,7 @@ no checklist line goes unless the run logs show it finds nothing (`node $S/scrip
 reviewer is dropped from a level. Skip a key that an open, not-yet-settled note already targets: stacking
 repairs makes neither measurable.
 
-- `source` is null, or `source.clean` is false: **propose only**. Don't edit anything; the repair is
+- `source` is null (always under `--loop`), or `source.clean` is false: **propose only**. Don't edit anything; the repair is
   written into the note with `commit` left out.
 - Otherwise edit files under `<source.path>/amag-pr-review/` with the Edit tool, write the commit
   message to `$W/spend-commit.txt` (subject `amag-pr-review: <what the repair does>`; body: the run, the

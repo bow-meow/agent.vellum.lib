@@ -72,6 +72,13 @@ test('report writes spend.json with prompt sizes and the run key, and skips with
   assert.equal(report(workDir({}), { entries: past, notes: [] }).skipped, true);
 });
 
+test('report in loop mode has no source, so the repair is only proposed and the plugin checkout is not edited', () => {
+  const w = workDir({ correctness: 400000, verify: 80000 }, { repos: { loop: true } });
+  const r = report(w, { entries: past, notes: [], source: { path: 'C:/src', clean: true }, installed: 'abc' });
+  assert.equal(r.source, null);
+  assert.equal(JSON.parse(readFileSync(join(w, 'spend.json'), 'utf8')).source, null);
+});
+
 test('note records the run it came from, settle closes it with the later run, and open notes show both', () => {
   const path = join(mkdtempSync(join(tmpdir(), 'notes-')), 'notes.jsonl');
   const w = workDir({ correctness: 400000, verify: 80000 });

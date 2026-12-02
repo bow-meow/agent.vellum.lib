@@ -149,8 +149,10 @@ export function report(w, { entries = loadEntries(logDir()).entries, notes = loa
   const a = assess({ usage, calls: run.calls, expectedCalls, promptBytes, base });
   const repos = readJson(join(W, 'repos.json'), null);
   const runKey = repos ? runlogArgs(repos, [])[0] : null;
+  // Inside ticket-quest's loop the plugin checkout is not the user's to edit: no source means propose only.
+  const src = repos?.loop ? null : source;
   const out = { level, model, context: run.context, changed: run.changed, chunks: run.chunks, runKey, ...a, installed,
-    source, notes: openNotes(notes, { level, a, source: source?.path, installed, git }) };
+    source: src, notes: openNotes(notes, { level, a, source: src?.path, installed, git }) };
   writeFileSync(join(W, 'spend.json'), JSON.stringify(out, null, 2));
   return out;
 }
@@ -221,7 +223,7 @@ const defaultTests = source => {
 // Commits only a repair made on a tree that was clean at report time and has not moved since, touching
 // only this plugin, with its tests passing; a failing repair is rolled back so the tree is clean again.
 export function commit(w, messageFile, { git = defaultGit, tests = defaultTests, rm = p => rmSync(p, { recursive: true, force: true }) } = {}) {
-  // ticket-quest's judge loop runs reviews unattended: a repair there is left as a proposal.
+  // No commits to the plugin from inside ticket-quest's judge loop: a repair there is left as a proposal.
   if (readJson(join(nativePath(w), 'repos.json'), null)?.loop) throw new Error('loop mode: record the repair as a proposal');
   const spend = readJson(join(nativePath(w), 'spend.json'), null);
   const message = resolve(nativePath(messageFile));

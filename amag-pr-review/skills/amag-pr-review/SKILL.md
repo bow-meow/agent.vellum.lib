@@ -5,7 +5,7 @@ description: >-
   worktree under C:\repos\ticket-work. Triggers — "review pr", a pasted bitbucket.org pull-requests
   link, "review SYM-1234", "review my changes for ESG-…", "just show me". SKIP for replying to
   reviewer comments on your own PR (amag-pr-respond).
-argument-hint: "<pr-url | TICKET-KEY | worktree-path> [--dry-run] [--level low|medium|high] [--context <lines>] [--loop] [--since <repo>=<sha>]..."
+argument-hint: "<pr-url | TICKET-KEY | worktree-path> [--dry-run] [--level low|medium|high] [--context <lines>] [--base <repo>=<branch>]... [--loop] [--since <repo>=<sha>]..."
 ---
 
 # PR review
@@ -257,7 +257,7 @@ level, nothing open is a hold, not an approval: say a medium or high review is n
 **Spend check**, before `cleanup` removes `$W`: read [references/spend.md](references/spend.md) and
 follow it. It compares this run's tokens with logged runs of the same level and size, settles earlier
 repair notes, and when the run was high, makes and commits one repair and leaves a note for the next review.
-Under `--loop`, `spend.mjs commit` refuses: record the repair as a proposal.
+Under `--loop`, `report` gives no `source`: propose the repair only, editing nothing.
 
 ```bash
 node $S/scripts/finish.mjs state $W      # PR mode, not dry run; → {saved} or {skipped, why}
