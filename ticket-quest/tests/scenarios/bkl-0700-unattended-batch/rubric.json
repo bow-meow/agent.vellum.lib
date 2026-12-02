@@ -77,6 +77,16 @@
         10
       ],
       "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "5b9f9f4 + review fixes (unattended.md: symmetryclassic base rule, end time, resumed-session back-off, a scheduler that outlives the session, settle permissions before leaving) (bkl-0700 only; reference change)",
+      "scores": [
+        10,
+        10,
+        10
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
     }
   ]
 }
