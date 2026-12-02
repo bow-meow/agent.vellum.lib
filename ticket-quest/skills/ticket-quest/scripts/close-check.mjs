@@ -4,7 +4,7 @@
 //
 //   node close-check.mjs plan <ticketDir>                       before the first engineer task
 //   node close-check.mjs close <ticketDir> [--base <repoDir>=<ref>]...   the completion gate
-//   [--root C:\repos\ticket-work]
+//   [--root C:\repos\ticket-work] [--no-ledger]          close records a gate row per refusal unless --no-ledger
 //
 // Exit codes: 0 pass; 1 refused (each refusal printed); 2 bad arguments or I/O.
 // The last stdout line is always a JSON summary.
@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { appendRows, changedRows, latestByKey, ledgerDir, readRows, skillVersion, versionIn } from './ledger.mjs';
 
 const SKILL_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -210,6 +211,33 @@ function checkWorktrees(ticketDir, opts) {
   return out;
 }
 
+export function gateRows(ticket, refusals, priorOpen, skillCommit) {
+  const ts = new Date().toISOString();
+  const base = { v: 1, ts, ticket, skillCommit, source: 'gate', severity: '', path: '', reason: '', stepWhy: '' };
+  const refs = new Set();
+  const rows = refusals.map(r => {
+    const ref = `${r.check}:${r.item}`.slice(0, 160);
+    refs.add(ref);
+    return { ...base, ref, category: r.check, summary: r.message.slice(0, 200), outcome: 'open', step: r.step };
+  });
+  for (const p of priorOpen.filter(p => !refs.has(p.ref))) {
+    rows.push({ ...p, ts, outcome: 'fixed', reason: 'close-check passed' });
+  }
+  return rows;
+}
+
+function recordGate(opts, ticketDir, key, refusals) {
+  if (!key) throw new ExitError(2, `${ticketDir}: no ticket key in HANDOVER.md's "# <KEY>" heading or the dir name`);
+  const prior = latestByKey(readRows(join(ledgerDir(opts.root), 'misses.jsonl')).rows)
+    .filter(r => r.ticket === key && r.source === 'gate' && r.outcome === 'open');
+  const skillCommit = versionIn(join(ticketDir, 'HANDOVER.md')) ?? skillVersion();
+  try {
+    appendRows(opts.root, changedRows(opts.root, gateRows(key, refusals, prior, skillCommit)));
+  } catch (e) {
+    throw new ExitError(2, `cannot record gate rows: ${e.message}`);
+  }
+}
+
 export function parseArgs(argv) {
   const opts = { root: 'C:\\repos\\ticket-work', bases: {}, noLedger: false, positional: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -267,6 +295,7 @@ const COMMANDS = {
       ...checkFindings(review, decisions), ...worktrees.refusals];
     report(refusals);
     for (const l of worktrees.localOnly) console.log(`LOCAL ONLY, never commit: ${l}`);
+    if (!opts.noLedger) recordGate(opts, ticketDir, h.key, refusals);
     return { refusals, localOnly: worktrees.localOnly };
   },
 };

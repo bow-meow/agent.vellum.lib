@@ -1,7 +1,8 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { latestByKey, readRows } from '../ledger.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -229,4 +230,33 @@ test('close checks each worktree diff with the shipped leftover rules', () => {
   assert.match(r.out, /REFUSED leftover: .*repro-script: repro-x\.ps1/);
   rmSync(join(wt, 'repro-x.ps1'));
   assert.equal(cli('close', dir, '--base', 'symmetryclassic=main', '--no-ledger').code, 0);
+});
+
+const ledgerRows = () => readRows(join(root, '_ledger', 'misses.jsonl')).rows;
+
+test('close writes one gate row per refusal and none on an unchanged re-run', () => {
+  const dir = ticketDir('SYM-1', fullHandover({ requirements: ['- [ ] a', '- [ ] b'] }));
+  cli('close', dir);
+  cli('close', dir);
+  const rows = ledgerRows();
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every(r => r.source === 'gate' && r.ticket === 'SYM-1' && r.outcome === 'open' && r.step === 'scope'));
+  assert.deepEqual(rows.map(r => r.ref).sort(), ['requirement:a', 'requirement:b']);
+  assert.equal(rows[0].skillCommit, 'abc1234');
+});
+
+test('a fixed requirement closes its gate row as fixed', () => {
+  const dir = ticketDir('SYM-1', fullHandover({ requirements: ['- [ ] a'] }));
+  cli('close', dir);
+  writeFileSync(join(dir, 'HANDOVER.md'), fullHandover({ requirements: ['- [x] a (evidence: `dotnet test` 3 of 3)'] }));
+  assert.equal(cli('close', dir).code, 0);
+  const latest = latestByKey(ledgerRows());
+  assert.equal(latest.find(r => r.ref === 'requirement:a').outcome, 'fixed');
+});
+
+test('--no-ledger writes nothing, and plan never writes', () => {
+  const dir = ticketDir('SYM-1', fullHandover());
+  cli('close', dir, '--no-ledger');
+  cli('plan', ticketDir('SYM-2', fullHandover({ testPlan: ['- risk: a'] })));
+  assert.ok(!existsSync(join(root, '_ledger', 'misses.jsonl')));
 });
