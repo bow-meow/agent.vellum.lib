@@ -21,7 +21,7 @@ verification, and the decision that the work is complete.
 |---|---|---|---|
 | Orchestrator | You, the main session, on Opus 5.5 (`claude-opus-5-5`). A skill's `model:` lasts one turn, so if your system prompt names another model, ask the user to run `/model claude-opus-5-5` and wait. | Understands the goal; plans; tracks the plan across tickets; delegates bounded work; integrates; verifies; decides "done". Simple mechanical edits and config changes. | Substantial implementation. |
 | Scout | `ticket-quest:scout` (Haiku) | Targeted exploration (find files, symbols, callers, dependencies); running builds and tests and reporting the output verbatim. | Edit anything; judge whether a result is good enough. |
-| Engineer | `ticket-quest:engineer` (Sonnet by default; Opus when [model routing](#model-routing) says so) | Features, bug fixes, refactors, debugging, tests, build/test failures, multi-file changes; a fresh-eyes review of another engineer's diff. | Orchestrate; commit; decide architecture. |
+| Engineer | `ticket-quest:engineer` (Sonnet by default; Opus when [model routing](#model-routing) says so) | Features, bug fixes, refactors, debugging, tests, build/test failures, multi-file changes. | Orchestrate; commit; decide architecture. |
 | Advisor | `ticket-quest:advisor` (Fable) | Architecture, design review, hard diagnosis, ambiguity, trade-offs, disagreement between analyses, review of risky cross-cutting change. | Routine work; editing the repo. |
 
 ## Model routing
@@ -92,7 +92,8 @@ tickets progress at different speeds; never block one on another.
    - **Test plan:** each behaviour from the baseline and impact list, marked risk or no risk by
      [Risk-based testing](#risk-based-testing), with a one-line reason. A risk gets tests, and a
      risky path with no test gets a characterization test pinning today's behaviour, written before
-     the change. A no-risk behaviour gets no repo test of any kind.
+     the change. A no-risk behaviour gets no repo test of any kind. A state machine in the impact
+     list adds [properties](references/properties.md).
    - **Regression test:** whatever the risks, the `Source\Symmetry.TAS\` test to update (its
      `feature` covers what the ticket changes) or else add: path, kind, what it asserts of the
      behaviour the ticket exists for, not each change it bundles. **REQUIRED SUB-SKILL:**
@@ -127,8 +128,8 @@ tickets progress at different speeds; never block one on another.
    [engineer report](#engineer-report). Give it your findings, not the whole conversation. One
    engineer per ticket at a time; never two mutating the same files.
 5. **Verify the report yourself** before accepting it: `git status` and `git diff --stat` in each
-   worktree, read the diff, run the build and the targeted tests (or read the pasted output
-   critically; a long or noisy run can go to a scout, whose output you then read yourself),
+   worktree, read the diff, run the build and the targeted tests (a long or noisy run can go to a
+   scout; read its output yourself),
    reproduce the original bug where possible. A gap the report claimed closed gets a `self` row in
    the [miss ledger](references/ledger.md). You, not the engineer, queue its
    regression run and its proofs run. Revert regenerated artifacts so the diff

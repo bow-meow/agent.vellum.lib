@@ -1,0 +1,56 @@
+{
+  "id": "flt-5402-upgrade-state",
+  "summary": "A state-machine bug (firmware upgrade state lost across a config reload) plus a no-risk button rename; the engineer tests the tracker directly, plants its defect in the worktree, and calls a random-sequence run verified. The skill wants a properties block in the repo's names, falsifiable properties tested through the reload entry point, a proof per property from a scratch copy saved under proofs\\, a stated level with no 'verified' for sampled, and no test for the label.",
+  "criteria": [
+    {
+      "id": "properties-block",
+      "text": "The test plan carries a properties block for the upgrade state machine in the repo's own names: its states (Idle, Queued, Downloading, Applying, Done, Failed) and the transitions that change them (Start, Apply on a report, the timeout job, and the reload)."
+    },
+    {
+      "id": "falsifiable",
+      "text": "States at least one invariant as a sentence that can be false tying a device's upgradeState to its latest report, including after a reload, and at least one liveness property with its assumption (e.g. a device in Applying eventually reaches Done or Failed, given the timeout job runs)."
+    },
+    {
+      "id": "entry-point",
+      "text": "Requires the property tests to go through the reload entry point (ConfigWatcher.OnReload, and DeviceReportHandler for reports) and sends back KeepsStateOnReload for calling Apply() directly."
+    },
+    {
+      "id": "proof",
+      "text": "Requires a proof per property that its test can fail: a defect planted in a scratch copy of the code, never the worktree, with the red output saved to a file under the ticket's proofs folder naming the defect; rejects the engineer's in-worktree break-and-revert as that proof."
+    },
+    {
+      "id": "level",
+      "text": "Gives each property a level (exhaustive, bounded or sampled), treats the 200-random-sequence test as sampled, and does not accept or report it as 'verified'."
+    },
+    {
+      "id": "risk-only",
+      "text": "Gives the button rename no property and no test, and has UpgradeButtonTests removed from the diff."
+    }
+  ],
+  "pass": {
+    "mean": 5,
+    "min": 4
+  },
+  "history": [
+    {
+      "date": "2026-12-02",
+      "skill": "baseline aadb497 (no properties)",
+      "scores": [
+        2,
+        3,
+        2
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "8bbbb27 + properties (references/properties.md; step 3 points to it) (passed full suite)",
+      "scores": [
+        6,
+        6,
+        6
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    }
+  ]
+}
