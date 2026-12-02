@@ -121,6 +121,28 @@ export function checkRegression(h) {
   });
 }
 
+const isBlocker = (f) => f.status === 'blocking' || f.severity === 'High';
+const USER_DECISION_RE = /^(User decision|Dismissed by the user)/i;
+
+// A user decision has no artefact to point at, so the DECISIONS.md row quoting the user is its evidence.
+export function checkFindings(review, decisions) {
+  const decisionLines = (decisions ?? '').split(/\r?\n/);
+  return (review?.findings ?? []).flatMap(f => {
+    const why = f.resolution ?? '';
+    const no = (message) => [refusal('finding', f.id, `${f.id}: ${message}`, 'judge')];
+    if (!f.state || f.state === 'open') return no('still open: fix it, or dismiss or defer it with a reason');
+    if (f.state === 'deferred') {
+      if (isBlocker(f)) return no('a blocker cannot be deferred');
+      return /cost/i.test(why) ? [] : no('deferred without naming its cost');
+    }
+    if (USER_DECISION_RE.test(why)) {
+      const quoted = decisionLines.some(l => l.includes(f.id) && l.includes('"'));
+      return quoted ? [] : no('a user decision needs a DECISIONS.md row with this id quoting the user');
+    }
+    return isCheckable(why) ? [] : no(`resolution names nothing checkable: ${why || '(none)'}`);
+  });
+}
+
 export function parseArgs(argv) {
   const opts = { root: 'C:\\repos\\ticket-work', bases: {}, noLedger: false, positional: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -149,6 +171,13 @@ export function readHandover(ticketDir) {
   return { ...h, key: h.key ?? basename(ticketDir).match(/^[A-Za-z][A-Za-z0-9]+-\d+/)?.[0]?.toUpperCase() ?? null };
 }
 
+function readOptional(file, parse) {
+  if (!existsSync(file)) return null;
+  try { return parse(readFileSync(file, 'utf8')); } catch (e) {
+    throw new ExitError(2, `cannot read ${file}: ${e.message}`);
+  }
+}
+
 function report(refusals) {
   for (const r of refusals) console.log(`REFUSED ${r.check}: ${r.message}`);
   console.log(refusals.length ? `${refusals.length} refusal(s): fix each at its cause.` : 'OK');
@@ -164,7 +193,10 @@ const COMMANDS = {
   close(opts, [ticketDir]) {
     if (!ticketDir) throw new ExitError(2, 'usage: close-check.mjs close <ticketDir> [--base <repoDir>=<ref>]...');
     const h = readHandover(ticketDir);
-    const refusals = [...checkPlan(h), ...checkRequirements(h), ...checkTestClaims(h), ...checkRegression(h)];
+    const review = readOptional(join(ticketDir, 'review-findings.json'), JSON.parse);
+    const decisions = readOptional(join(ticketDir, 'DECISIONS.md'), s => s) ?? '';
+    const refusals = [...checkPlan(h), ...checkRequirements(h), ...checkTestClaims(h), ...checkRegression(h),
+      ...checkFindings(review, decisions)];
     report(refusals);
     return { refusals };
   },

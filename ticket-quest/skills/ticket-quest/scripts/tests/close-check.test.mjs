@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkPlan, checkRegression, checkRequirements, checkTestClaims, isCheckable, parseHandover } from '../close-check.mjs';
+import { checkFindings, checkPlan, checkRegression, checkRequirements, checkTestClaims, isCheckable, parseHandover } from '../close-check.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../close-check.mjs', import.meta.url));
 
@@ -140,4 +140,31 @@ test('close CLI refuses an unchecked requirement and passes a clean ticket', () 
   assert.match(bad.out, /REFUSED requirement/);
   const good = cli('close', ticketDir('SYM-2', fullHandover({ requirements: ['- [x] a (evidence: `dotnet test` 4 of 4)'] })), '--no-ledger');
   assert.equal(good.code, 0, good.out);
+});
+
+test('checkFindings', () => {
+  const review = { findings: [
+    { id: 'f1', state: 'open' },
+    { id: 'f2', state: 'fixed', resolution: 'guard added, Planner.cs:42' },
+    { id: 'f3', state: 'dismissed', resolution: 'not needed' },
+    { id: 'f4', state: 'dismissed', resolution: 'User decision: keep the pin' },
+    { id: 'f5', state: 'dismissed', resolution: 'User decision: keep it' },
+    { id: 'f6', state: 'deferred', status: 'blocking', resolution: 'cost: a day, needs a rig' },
+    { id: 'f7', state: 'deferred', severity: 'Medium', resolution: 'cost: a day, needs a rig' },
+    { id: 'f8', state: 'deferred', severity: 'Low' },
+  ] };
+  const decisions = '| 2026-12-01 | judge | f4: keep the pin | user said "keep it, it is local" | guess. | keep |';
+  const r = checkFindings(review, decisions);
+  assert.deepEqual(r.map(x => x.item), ['f1', 'f3', 'f5', 'f6', 'f8']);
+  assert.ok(r.every(x => x.check === 'finding' && x.step === 'judge'));
+});
+
+test('checkFindings with no review is empty', () => assert.deepEqual(checkFindings(null, ''), []));
+
+test('close reads review-findings.json and DECISIONS.md from the ticket dir', () => {
+  const dir = ticketDir('SYM-1', fullHandover({ requirements: ['- [x] a (evidence: `dotnet test` 4 of 4)'] }));
+  writeFileSync(join(dir, 'review-findings.json'), JSON.stringify({ findings: [{ id: 'f9', state: 'open' }] }));
+  const r = cli('close', dir, '--no-ledger');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /REFUSED finding: .*f9/);
 });
