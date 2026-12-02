@@ -65,7 +65,8 @@ tickets progress at different speeds; never block one on another.
    Detect a pre-existing ticket dir or branch and ask build-on vs start-fresh rather than clobbering.
    On build-on, read the ticket dir's `HANDOVER.md` before anything else, then run its `Regression
    tests` rows before changing code; on a new ticket, create it (see
-   [Handover and tools](#handover-and-tools)).
+   [Handover and tools](#handover-and-tools)). A build-on whose ticket Jira shows reopened, or with
+   a bug linked to it, first gets a `qa` row per defect in the [miss ledger](references/ledger.md).
 3. **Establish context yourself** — or, when the user asked to be quizzed, through
    [Quiz mode](#quiz-mode). Search, read the relevant sections, locate the implementation,
    note exact files and lines, prior attempts, and what QA saw. A sweep across many files, callers
@@ -127,7 +128,8 @@ tickets progress at different speeds; never block one on another.
 5. **Verify the report yourself** before accepting it: `git status` and `git diff --stat` in each
    worktree, read the diff, run the build and the targeted tests (or read the pasted output
    critically; a long or noisy run can go to a scout, whose output you then read yourself),
-   reproduce the original bug where possible. You, not the engineer, queue its
+   reproduce the original bug where possible. A gap the report claimed closed gets a `self` row in
+   the [miss ledger](references/ledger.md). You, not the engineer, queue its
    regression run and its proofs run. Revert regenerated artifacts so the diff
    is only the real change, then update `HANDOVER.md`. For significant or risky work, dispatch
    **one fresh engineer** to
@@ -179,7 +181,9 @@ tickets progress at different speeds; never block one on another.
    final paths as `path | what it does | command line`, e.g.
    `<root>\_tools\net\Send-Traffic.ps1 | sends requests at a set rate | Send-Traffic.ps1 -Rate 50`.
    If the ticket taught a reusable technique, write an article by
-   `C:\repos\articles\WRITING.md` when it exists.
+   `C:\repos\articles\WRITING.md` when it exists. Last, the retro: read
+   [references/ledger.md](references/ledger.md), put `ledger.mjs report --ticket <KEY>`'s block in the
+   report, and propose an action for each class it lists as due.
 
 ## Quiz mode
 
@@ -192,8 +196,9 @@ constrain the build.
 
 The ticket dir (`<root>\<TICKET>\`, beside the worktrees, in no repo, never committed) holds:
 
-- **`HANDOVER.md`**: created with the worktrees, updated after each verified task and at close-out,
-  read first on pickup. Headings, each filled: `Goal and repos` · `Open items, baseline, impact`
+- **`HANDOVER.md`**: created with the worktrees, its first line `ticket-quest: <commit>` from
+  `node scripts/ledger.mjs version` (a build-on keeps it and adds the current one if it differs),
+  updated after each verified task and at close-out, read first on pickup. Headings, each filled: `Goal and repos` · `Open items, baseline, impact`
   (each with its state) · `Changed and verified` · `Left and next step` · `Regression tests` ·
   `Tools` (rows as in step 8). Each update rewrites every heading to the current state, a
   snapshot: stale lines replaced, done or superseded ones removed; history is in git. Handover
@@ -340,6 +345,7 @@ Each of these is here because an agent was observed violating it, not because it
 - A test that reaches the change in a way users and the system never do.
 - About to run `git worktree add` by hand instead of `mk-worktree.mjs`.
 - About to open a file in a folder that has a `CLAUDE.md` you have not read.
+- About to close a ticket without running the miss ledger's report.
 
 ## Anti-patterns
 

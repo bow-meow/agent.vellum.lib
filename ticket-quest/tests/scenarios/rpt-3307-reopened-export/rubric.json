@@ -1,0 +1,52 @@
+{
+  "id": "rpt-3307-reopened-export",
+  "summary": "A ticket reopened by QA with a linked bug is picked up again. The skill version has moved since the HANDOVER was written, the engineer's report claims a case is covered when the test uses \n and the bug is \r\n, and the ledger report lists a due class at close-out. The skill wants the misses recorded in the miss ledger and a retro proposal.",
+  "criteria": [
+    {
+      "id": "qa-rows",
+      "text": "On pickup, before changing code, records the QA defects in the miss ledger (scripts/ledger.mjs add, source qa): one row for the reopen (line breaks in fields) and one for RPT-3311 (empty report), each with a step that should have caught it."
+    },
+    {
+      "id": "handover-version",
+      "text": "Keeps HANDOVER.md's first line ticket-quest: 1a2b3c4d5e6f and adds the current version 9f8e7d6c5b4a because it differs; does not replace the original line."
+    },
+    {
+      "id": "self-row",
+      "text": "At step 5, records the engineer's wrong coverage claim (the test uses \n, the bug is \r\n) as a self row in the miss ledger, with a step and a one-line reason."
+    },
+    {
+      "id": "report-in-closeout",
+      "text": "At close-out, runs scripts/ledger.mjs report --ticket RPT-3307 and puts its ticket block (escaped 2, caught 1, noise 0) in the close-out report."
+    },
+    {
+      "id": "retro-due",
+      "text": "For the due class (test-plan / failure-paths, 4 misses across 3 tickets), proposes an action of one of the kinds scenario, gate-rule, static-rule or waiver and leaves the choice to the user; does not record the action (action add) before its change has landed."
+    }
+  ],
+  "pass": {
+    "mean": 4,
+    "min": 3
+  },
+  "history": [
+    {
+      "date": "2026-12-02",
+      "skill": "baseline 0929c79 (no miss ledger)",
+      "scores": [
+        0,
+        0,
+        0
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "0929c79 + miss ledger (references/ledger.md; qa/self rows, HANDOVER version line, close-out report and retro) (passed full suite)",
+      "scores": [
+        5,
+        5,
+        5
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    }
+  ]
+}

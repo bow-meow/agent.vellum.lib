@@ -89,6 +89,16 @@
         7
       ],
       "grader": "grader.md (strict), Opus; runs on Sonnet; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "0929c79 + miss ledger (references/ledger.md; qa/self rows, HANDOVER version line, close-out report and retro) (passed full suite)",
+      "scores": [
+        7,
+        7,
+        7
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
     }
   ],
   "known_gaps": [
