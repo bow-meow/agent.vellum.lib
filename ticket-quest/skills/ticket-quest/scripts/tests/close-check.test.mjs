@@ -326,3 +326,20 @@ test('a fixed finding with a recorded fix passes even when its resolution starts
   const review = { findings: [{ id: 'f16', state: 'fixed', resolution: 'User: format checks only', fix: { files: ['a.cs'] } }] };
   assert.deepEqual(checkFindings(review, ''), []);
 });
+
+test('close also checks round 1 in review-findings.prev.json', () => {
+  const dir = ticketDir('SYM-1', fullHandover({ requirements: ['- [x] a (evidence: `dotnet test` 4 of 4)'] }));
+  writeFileSync(join(dir, 'review-findings.prev.json'), JSON.stringify({ findings: [{ id: 'f1', state: 'open' }] }));
+  writeFileSync(join(dir, 'review-findings.json'), JSON.stringify({ findings: [] }));
+  const r = cli('close', dir, '--no-ledger');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /REFUSED finding: prev:f1/);
+});
+
+test('a waived finding passes only when its resolution names waivers.json', () => {
+  const review = { findings: [
+    { id: 'f1', state: 'waived', resolution: 'Waived: local pack (waivers.json)' },
+    { id: 'f2', state: 'waived', resolution: 'fine' },
+  ] };
+  assert.deepEqual(checkFindings(review, '').map(x => x.item), ['f2']);
+});

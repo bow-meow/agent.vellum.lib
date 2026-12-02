@@ -141,16 +141,18 @@ const isBlocker = (f) => f.status === 'blocking' || f.severity === 'High';
 const USER_DECISION_RE = /^(User decision|User:|Dismissed by the user)/i;
 
 // A user decision has no artefact to point at, so the DECISIONS.md row quoting the user is its evidence.
-export function checkFindings(review, decisions) {
+export function checkFindings(review, decisions, prefix = '') {
   const decisionLines = (decisions ?? '').split(/\r?\n/);
   return (review?.findings ?? []).flatMap(f => {
     const why = f.resolution ?? '';
-    const no = (message) => [refusal('finding', f.id, `${f.id}: ${message}`, 'judge')];
+    const id = `${prefix}${f.id}`;
+    const no = (message) => [refusal('finding', id, `${id}: ${message}`, 'judge')];
     if (!f.state || f.state === 'open') return no('still open: fix it, or dismiss or defer it with a reason');
     if (f.state === 'deferred') {
       if (isBlocker(f)) return no('a blocker cannot be deferred');
       return /cost/i.test(why) ? [] : no('deferred without naming its cost');
     }
+    if (f.state === 'waived') return /waivers.json/.test(why) ? [] : no('waived without naming the waivers.json entry');
     // amag-pr-review's record-fix stores the fix's own diff on the finding: that is the evidence.
     if (f.state === 'fixed' && f.fix?.files?.length) return [];
     if (USER_DECISION_RE.test(why)) {
@@ -315,10 +317,12 @@ const COMMANDS = {
     if (!ticketDir) throw new ExitError(2, 'usage: close-check.mjs close <ticketDir> [--base <repoDir>=<ref>]...');
     const h = readHandover(ticketDir);
     const review = readOptional(join(ticketDir, 'review-findings.json'), JSON.parse);
+    // The judge loop's final pass moves round 1's findings to .prev.json; they must be decided too.
+    const round1 = readOptional(join(ticketDir, 'review-findings.prev.json'), JSON.parse);
     const decisions = readOptional(join(ticketDir, 'DECISIONS.md'), s => s) ?? '';
     const worktrees = checkWorktrees(ticketDir, opts);
     const refusals = [...checkPlan(h), ...checkRequirements(h), ...checkTestClaims(h), ...checkRegression(h),
-      ...checkFindings(review, decisions), ...worktrees.refusals];
+      ...checkFindings(round1, decisions, 'prev:'), ...checkFindings(review, decisions), ...worktrees.refusals];
     report(refusals);
     if (!review) console.log('NOTE: no review-findings.json in the ticket dir, so no findings were checked.');
     for (const l of worktrees.localOnly) console.log(`LOCAL ONLY, never commit: ${l}`);
