@@ -97,6 +97,16 @@
         5
       ],
       "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "0cd8a82 + review fixes (decisions.md: user-decision rows name the id in straight quotes; append-only results; LOCAL ONLY and the retro block always in the chat close-out) (acc-3150 and rpt-3307 only; reference change)",
+      "scores": [
+        5,
+        5,
+        5
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
     }
   ]
 }
