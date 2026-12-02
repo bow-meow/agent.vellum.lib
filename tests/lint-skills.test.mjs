@@ -149,3 +149,53 @@ test('a reference named by a file that is itself reached by name or by folder is
   put('alpha/skills/alpha/scripts/dispatch.mjs', "join(dir, 'references', 'prompts', name)");
   assert.deepEqual(lintRepo(root, ['alpha']).failures, []);
 });
+
+test('a link target with a bare space fails; a "title" after the path is allowed', () => {
+  put('alpha/skills/alpha/SKILL.md', skill('alpha', '[a](references/my file.md) [b](references/b.md "B")'));
+  put('alpha/skills/alpha/references/b.md', 'x');
+  const failures = lintRepo(root, ['alpha']).failures;
+  assert.deepEqual(failures, ['alpha/skills/alpha/SKILL.md: link to references/my file.md has a space; use %20 or <…>']);
+});
+
+test('a link inside an inline code span is an example, not a link', () => {
+  put('alpha/skills/alpha/SKILL.md', skill('alpha', 'Write `[text](references/<lang>.md)` like this.'));
+  assert.deepEqual(lintRepo(root, ['alpha']).failures, []);
+});
+
+test('a reference-style link definition is checked', () => {
+  put('alpha/skills/alpha/SKILL.md', skill('alpha', 'See [the notes][n].\n\n[n]: references/gone.md'));
+  assert.ok(lintRepo(root, ['alpha']).failures.some(f => f.includes('link to references/gone.md does not resolve')));
+});
+
+test('a reference linked from a sibling skill in the same plugin is not an orphan', () => {
+  put('alpha/skills/alpha/SKILL.md', skill('alpha', 'x'));
+  put('alpha/skills/alpha/references/shared.md', 'x');
+  put('alpha/skills/extra/SKILL.md', skill('extra', '[s](../alpha/references/shared.md)'));
+  assert.deepEqual(lintRepo(root, ['alpha']).failures, []);
+});
+
+test('an agent naming a script is checked against the plugin\'s skills', () => {
+  put('alpha/skills/alpha/SKILL.md', skill('alpha', 'x'));
+  put('alpha/skills/alpha/scripts/here.mjs', '');
+  put('alpha/agents/helper.md', 'Run `node scripts/here.mjs`, then `node scripts/gone.mjs`.');
+  const failures = lintRepo(root, ['alpha']).failures.filter(f => f.includes('scripts/'));
+  assert.deepEqual(failures.map(f => f.includes('helper.md') && f.includes('gone.mjs')), [true], failures.join('\n'));
+});
+
+test('descriptions: indentation indicators, plain and double-quoted multi-line scalars, a BOM and escapes', () => {
+  const long = 'y '.repeat(520);
+  put('a/skills/a/SKILL.md', `---\nname: a\ndescription: >2\n  Use when x.\n  Triggers — y.\n---\nx\n`);
+  put('b/skills/b/SKILL.md', `---\nname: b\ndescription: Use when x.\n  Triggers — y.\n---\nx\n`);
+  put('c/skills/c/SKILL.md', `---\nname: c\ndescription: "Use when \\"x\\".\n  Triggers — y."\n---\nx\n`);
+  put('d/skills/d/SKILL.md', `﻿---\nname: d\ndescription: Use when x. Triggers — y.\n---\nx\n`);
+  put('e/skills/e/SKILL.md', `---\nname: e\ndescription: Use when x. Triggers — y.\n  ${long}\n---\nx\n`);
+  const r = lintRepo(root, ['a', 'b', 'c', 'd', 'e']);
+  assert.deepEqual(r.warnings, []);
+  assert.deepEqual(r.failures.map(f => f.split(':')[0]), ['e/skills/e/SKILL.md']);
+});
+
+test('a plugin:name followed by a path is a path, not a reference; a bad reference names the plugin', () => {
+  put('alpha/skills/alpha/SKILL.md', skill('alpha', 'Copy alpha:scripts/x.mjs; dispatch alpha:ghost.'));
+  assert.deepEqual(lintRepo(root, ['alpha']).failures,
+    ['alpha/skills/alpha/SKILL.md: alpha:ghost names no agent or skill of plugin alpha']);
+});

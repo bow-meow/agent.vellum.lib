@@ -3,7 +3,9 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const LINK_RE = /\[[^\]]*\]\(([^)\s]+)\)/g;
+// A path with a placeholder (references/<lang>.md) belongs in a code span, where it is not a link.
+const LINK_RE = /\[[^\]]*\]\(([^)]*)\)/g;
+const LINK_DEF_RE = /^ {0,3}\[[^\]]+\]:[ \t]*(\S+)/gm;
 const SCRIPT_RE = /(?:^|[\s`"'(])(?:\$\{?([A-Z_]+)\}?\/)?(scripts\/[\w./-]+?\.(?:mjs|cjs|js|ps1|sh|py))\b/g;
 const REF_RE = /\b([a-z][a-z0-9-]*):([a-z][a-z0-9-]*)\b/g;
 // Shell variables the skills use for another plugin's installed skill directory.
@@ -20,27 +22,32 @@ const withoutFences = (text) => text.replace(/^[ \t]*(```|~~~)[\s\S]*?^[ \t]*\1/
 
 function links(file) {
   const out = [];
-  for (const [, target] of withoutFences(readFileSync(file, 'utf8')).matchAll(LINK_RE)) {
+  const text = withoutFences(readFileSync(file, 'utf8')).replace(/(`+)[^`]*?\1/g, '');
+  const targets = [...text.matchAll(LINK_RE), ...text.matchAll(LINK_DEF_RE)]
+    .map(([, t]) => t.trim().replace(/\s+"[^"]*"$/, ''));
+  for (const target of targets) {
     if (/^(https?:|mailto:|#|<)/.test(target) || /^[A-Za-z]:[\\/]/.test(target) || target.startsWith('/')) continue;
+    if (/\s/.test(target)) { out.push({ target, problem: 'has a space; use %20 or <…>' }); continue; }
     let path;
-    try { path = decodeURI(target.split('#')[0]); } catch { out.push({ target, resolved: null }); continue; }
+    try { path = decodeURI(target.split('#')[0]); } catch { out.push({ target, problem: 'has a malformed % escape' }); continue; }
     if (path) out.push({ target, resolved: resolve(dirname(file), path) });
   }
   return out;
 }
 
 export function description(skillMd) {
-  const fm = readFileSync(skillMd, 'utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '';
+  const fm = readFileSync(skillMd, 'utf8').replace(/^\uFEFF/, '').match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '';
   const lines = fm.split(/\r?\n/);
   const i = lines.findIndex(l => /^description:/.test(l));
   if (i < 0) return '';
-  let value = lines[i].replace(/^description:\s*/, '');
-  if (/^[>|][-+]?$/.test(value)) {
-    const rest = [];
-    for (const l of lines.slice(i + 1)) { if (!/^\s+\S/.test(l) && l.trim()) break; rest.push(l.trim()); }
-    value = rest.join(' ').trim();
-  }
-  return value.replace(/^(['"])([\s\S]*)\1$/, '$2');
+  const first = lines[i].replace(/^description:\s*/, '');
+  const rest = [];
+  for (const l of lines.slice(i + 1)) { if (!/^\s+\S/.test(l) && l.trim()) break; rest.push(l.trim()); }
+  if (/^[>|][-+0-9]*$/.test(first)) return rest.join(' ').trim();
+  const value = [first, ...rest].join(' ').trim();
+  if (/^"[\s\S]*"$/.test(value)) return value.slice(1, -1).replace(/\\(["\\])/g, '$1');
+  if (/^'[\s\S]*'$/.test(value)) return value.slice(1, -1).replace(/''/g, "'");
+  return value;
 }
 
 export function lintRepo(root, plugins, scriptDirs = SCRIPT_DIRS) {
@@ -55,39 +62,46 @@ export function lintRepo(root, plugins, scriptDirs = SCRIPT_DIRS) {
 
     for (const file of docs) {
       for (const l of links(file)) {
-        if (!l.resolved) failures.push(`${rel(file)}: link to ${l.target} has a malformed % escape`);
+        if (l.problem) failures.push(`${rel(file)}: link to ${l.target} ${l.problem}`);
         else if (!existsSync(l.resolved)) failures.push(`${rel(file)}: link to ${l.target} does not resolve`);
       }
       const text = withoutFences(readFileSync(file, 'utf8'));
-      for (const [, name, item] of text.matchAll(REF_RE)) {
-        if (!known.has(name)) continue;
+      for (const m of text.matchAll(REF_RE)) {
+        const [whole, name, item] = m;
+        if (!known.has(name) || text[m.index + whole.length] === '/') continue;
         const isAgent = existsSync(join(root, name, 'agents', `${item}.md`));
         const isSkill = existsSync(join(root, name, 'skills', item, 'SKILL.md'));
-        if (!isAgent && !isSkill) failures.push(`${rel(file)}: ${name}:${item} is not an agent or skill of ${name}`);
+        if (!isAgent && !isSkill) failures.push(`${rel(file)}: ${name}:${item} names no agent or skill of plugin ${name}`);
       }
     }
 
-    for (const skillDir of walk(join(pluginDir, 'skills')).filter(f => f.endsWith(`${sep}SKILL.md`)).map(dirname)) {
-      const skillMd = join(skillDir, 'SKILL.md');
-      const skillDocs = walk(skillDir).filter(f => f.endsWith('.md'));
-      for (const file of skillDocs) {
-        for (const line of readFileSync(file, 'utf8').split('\n')) {
-          for (const [, dirVar, script] of line.matchAll(SCRIPT_RE)) {
-            const owner = scriptDirs[dirVar];
-            if (owner) {
-              if (known.has(owner) && !walk(join(root, owner, 'skills')).some(f => f.split(sep).join('/').endsWith(`/${script}`)))
-                failures.push(`${rel(file)}: names $${dirVar}/${script}, which does not exist in ${owner}`);
-              continue;
-            }
-            if (existsSync(join(skillDir, script))) continue;
-            const elsewhere = plugins.some(other => other !== plugin && line.includes(other) &&
-              walk(join(root, other, 'skills')).some(f => f.split(sep).join('/').endsWith(`/${script}`)));
-            if (!elsewhere) failures.push(`${rel(file)}: names ${script}, which does not exist in ${rel(skillDir)}`);
+    const skillMds = walk(join(pluginDir, 'skills')).filter(f => f.endsWith(`${sep}SKILL.md`));
+    const agentDocs = walk(join(pluginDir, 'agents')).filter(f => f.endsWith('.md'));
+    const inPlugin = (name, script) => walk(join(root, name, 'skills')).some(f => f.split(sep).join('/').endsWith(`/${script}`));
+    const scriptChecks = [
+      ...skillMds.map(dirname).flatMap(dir => walk(dir).filter(f => f.endsWith('.md')).map(file => ({ file, dirs: [dir] }))),
+      ...agentDocs.map(file => ({ file, dirs: skillMds.map(dirname) })),
+    ];
+    for (const { file, dirs } of scriptChecks) {
+      for (const line of readFileSync(file, 'utf8').split('\n')) {
+        for (const [, dirVar, script] of line.matchAll(SCRIPT_RE)) {
+          const owner = scriptDirs[dirVar];
+          if (owner) {
+            if (known.has(owner) && !inPlugin(owner, script))
+              failures.push(`${rel(file)}: names $${dirVar}/${script}, which does not exist in ${owner}`);
+            continue;
           }
+          if (dirs.some(dir => existsSync(join(dir, script)))) continue;
+          const elsewhere = plugins.some(other => other !== plugin && line.includes(other) && inPlugin(other, script));
+          if (!elsewhere) failures.push(`${rel(file)}: names ${script}, which does not exist in ${dirs.map(rel).join(' or ')}`);
         }
       }
+    }
+
+    for (const skillDir of skillMds.map(dirname)) {
+      const skillMd = join(skillDir, 'SKILL.md');
       const reached = new Set();
-      const queue = [skillMd, ...walk(join(pluginDir, 'agents')).filter(f => f.endsWith('.md'))];
+      const queue = [skillMd, ...skillMds.filter(f => f !== skillMd), ...agentDocs];
       while (queue.length) {
         const file = queue.shift();
         if (reached.has(file)) continue;
