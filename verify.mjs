@@ -2,6 +2,7 @@
 // Marketplace consistency check. Usage: node verify.mjs <plugin-name>... (in catalogue order)
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { lintRepo } from './lint-skills.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const expected = process.argv.slice(2);
@@ -44,6 +45,10 @@ for (const p of mk.plugins) {
   if (p.name.startsWith('amag-') !== /AMAG-specific\.$/.test(p.description))
     fail(`${p.name}: an amag- name and an "AMAG-specific." description go together`);
 }
+
+const lint = lintRepo(root, names);
+for (const w of lint.warnings) console.log('WARN ' + w);
+for (const f of lint.failures) fail(f);
 
 console.log(bad ? `${bad} failure(s)` : `OK — ${names.length} plugin(s): ${names.join(', ')}`);
 process.exit(bad ? 1 : 0);
