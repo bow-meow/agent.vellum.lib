@@ -118,15 +118,18 @@ export function checkTestClaims(h) {
   });
 }
 
+const TABLE_HEADER_RE = /^\|?\s*(path\s*\|\s*covers|[-:| ]+$)/i;
+
+// A TAS run has a run id; a unit or integration row proves itself with its count.
 export function checkRegression(h) {
-  return (h.sections['Regression tests'] ?? []).filter(l => l.includes('|')).flatMap(row => {
-    if (/\b\d{8}-\d{6}\b/.test(row) || /not run\s*[:—-]\s*\S/.test(row)) return [];
+  return (h.sections['Regression tests'] ?? []).filter(l => l.includes('|') && !TABLE_HEADER_RE.test(l)).flatMap(row => {
+    if (/\b\d{8}-\d{6}\b/.test(row) || COUNT_RE.test(row) || /not run\s*[:—-]\s*\S/.test(row)) return [];
     return [refusal('regression', row, `regression row with no run id (or "not run: <why>"): ${row}`, 'regression')];
   });
 }
 
 const isBlocker = (f) => f.status === 'blocking' || f.severity === 'High';
-const USER_DECISION_RE = /^(User decision|Dismissed by the user)/i;
+const USER_DECISION_RE = /^(User decision|User:|Dismissed by the user)/i;
 
 // A user decision has no artefact to point at, so the DECISIONS.md row quoting the user is its evidence.
 export function checkFindings(review, decisions) {
@@ -143,6 +146,8 @@ export function checkFindings(review, decisions) {
       const quoted = decisionLines.some(l => l.includes(f.id) && l.includes('"'));
       return quoted ? [] : no('a user decision needs a DECISIONS.md row with this id quoting the user');
     }
+    // amag-pr-review's record-fix stores the fix's own diff on the finding: that is the evidence.
+    if (f.state === 'fixed' && f.fix?.files?.length) return [];
     return isCheckable(why) ? [] : no(`resolution names nothing checkable: ${why || '(none)'}`);
   });
 }

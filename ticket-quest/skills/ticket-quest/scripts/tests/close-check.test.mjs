@@ -260,3 +260,20 @@ test('--no-ledger writes nothing, and plan never writes', () => {
   cli('plan', ticketDir('SYM-2', fullHandover({ testPlan: ['- risk: a'] })));
   assert.ok(!existsSync(join(root, '_ledger', 'misses.jsonl')));
 });
+
+test('checkRegression skips a markdown table header and accepts a count for a non-TAS row', () => {
+  const r = checkRegression(parseHandover(fullHandover({ regression: [
+    '| path | covers | command line |', '|---|---|---|', 'path | covers | run', '--- | --- | ---',
+    '| UnitTests\ReaderTests.cs | planning | rig 2026-11-27: 24/24 passed |'] })));
+  assert.deepEqual(r, []);
+});
+
+test('checkFindings accepts a fixed finding with a recorded fix, and a "User:" decision needs DECISIONS.md', () => {
+  const review = { findings: [
+    { id: 'f1', state: 'fixed', resolution: 'Two specs cover the toasts.', fix: { files: ['a.ts'], patch: 'diff' } },
+    { id: 'f2', state: 'fixed', resolution: 'Two specs cover the toasts.', fix: { files: [] } },
+    { id: 'f3', state: 'dismissed', resolution: 'User: accept the refusal while the store is down' },
+  ] };
+  assert.deepEqual(checkFindings(review, '').map(x => x.item), ['f2', 'f3']);
+  assert.deepEqual(checkFindings(review, '| f3 | user said "accept it" |').map(x => x.item), ['f2']);
+});
