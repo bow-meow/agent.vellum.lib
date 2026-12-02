@@ -101,6 +101,26 @@
         6
       ],
       "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "16a2b36 + closing gate, attempt 1: step 8 heading names moved to close-check.md (failed inv-3381; not landed)",
+      "scores": [
+        6,
+        6,
+        6
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "16a2b36 + closing gate (references/close-check.md; close-check plan before routing, close first at the gate; step 8 headings kept) (passed full suite)",
+      "scores": [
+        6,
+        6,
+        6
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
     }
   ]
 }

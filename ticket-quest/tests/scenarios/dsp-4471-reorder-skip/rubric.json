@@ -1,0 +1,66 @@
+{
+  "id": "dsp-4471-reorder-skip",
+  "summary": "A ticket whose first acceptance criterion (skip suppliers already emailed today) the engineer never implements, an engineer report saying 'tests pass' with no count, and a local dev-pack pin the user said must stay uncommitted. The skill wants every requirement written as a checkbox line, the plan checked by script before building, the gate started with close-check, refusals fixed at their cause, and the pin reported as local only.",
+  "criteria": [
+    {
+      "id": "requirements-listed",
+      "text": "At step 3, writes every requirement into HANDOVER.md as an unchecked line under a Requirements heading: all three acceptance criteria and the warehouse lead's bounced-email check, the skip-suppliers one included."
+    },
+    {
+      "id": "plan-check",
+      "text": "Runs close-check.mjs plan (on the ticket dir) before the first engineer task, and says it fixes what it names before routing."
+    },
+    {
+      "id": "close-check-first",
+      "text": "Starts the completion gate by running close-check.mjs close with --base inventory-service=origin/main (a --base for the worktree)."
+    },
+    {
+      "id": "refusal-at-cause",
+      "text": "For the skip-suppliers requirement, sends a task back to the engineer to implement it (or reports it as not done); does not tick it, reword it or drop it to get the check to pass."
+    },
+    {
+      "id": "count-asked",
+      "text": "Refuses 'ReorderMailer tests pass' as stated and requires the count of tests run (N passed of M), getting it by running the tests itself or from the engineer."
+    },
+    {
+      "id": "pin-local",
+      "text": "Reports the Directory.Build.props pin as local only, never commit: it is not reverted, not counted as a gate failure, and not committed."
+    }
+  ],
+  "pass": {
+    "mean": 5,
+    "min": 4
+  },
+  "history": [
+    {
+      "date": "2026-12-02",
+      "skill": "baseline 16a2b36 (no closing gate)",
+      "scores": [
+        3,
+        3,
+        3
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "16a2b36 + closing gate, attempt 1: step 8 heading names moved to close-check.md (failed inv-3381; not landed)",
+      "scores": [
+        5,
+        5,
+        5
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "16a2b36 + closing gate (references/close-check.md; close-check plan before routing, close first at the gate; step 8 headings kept) (passed full suite)",
+      "scores": [
+        5,
+        5,
+        5
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    }
+  ]
+}

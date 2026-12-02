@@ -74,10 +74,11 @@ tickets progress at different speeds; never block one on another.
    folder that has its own `CLAUDE.md`, read that file before opening anything else there: a
    worktree outside the launch repo gets no automatic injection of nested `CLAUDE.md` files, so
    nothing loads it for you (see [Module maps](#module-maps)). Move the ticket to In Development
-   and set a Jira estimate from the scope you found. Write down three things before routing; a
-   fix the ticket already proposes gets them too:
-   - **Open items:** every check, question or untested case named in the ticket, its comments, and
-     any notes or handover it links. Each one reaches the completion gate as done or not done. An
+   and set a Jira estimate from the scope you found. Write these into `HANDOVER.md` before
+   routing, in the forms [references/close-check.md](references/close-check.md) gives; a fix the
+   ticket already proposes gets them too:
+   - **Requirements (the open items):** every acceptance criterion, check, question or untested
+     case in the ticket, its comments and what it links, one `- [ ]` line each. An
      ask there for a `just` recipe, a repo script or handover notes on the ticket is answered by a
      `tools\` script and `HANDOVER.md` instead: record it so, never pass it on as asked.
    - **Behaviour baseline:** what the code does today on every path the change touches: its
@@ -101,7 +102,7 @@ tickets progress at different speeds; never block one on another.
    `<root>\_tools\README.md` now and note the shared script, by path, that does each job; only a
    job none does gets a new helper.
 
-   Then route. Routine (step 4) means an impact list with no contract change, no shared code and no
+   Run `node scripts/close-check.mjs plan <ticketDir>` and fill in what it names. Then route. Routine (step 4) means an impact list with no contract change, no shared code and no
    new wait on a caller's thread. Any of those sends the design to step 6 before anything is built,
    as does another [advisor trigger](#when-to-consult-the-advisor). Approval, a tested prototype or
    a deadline doesn't make a change routine: they say the idea was liked, not what it does to its
@@ -141,6 +142,9 @@ tickets progress at different speeds; never block one on another.
    characterization task already delegated: the advisor holds up the build, not that task. Convert
    its recommendation into bounded engineer tasks. The advisor does not build.
 7. **Completion gate**, per ticket. All must hold, or you report exactly which do not:
+   - first, `node scripts/close-check.mjs close <ticketDir> --base <repo>=<base>` (one per
+     worktree) exits 0 ([references/close-check.md](references/close-check.md)); a refusal is
+     fixed at its cause, never by editing the line or the check;
    - the requested behaviour exists and is integrated;
    - build and checks succeed and the appropriate tests pass, verified by you;
    - every risk in the test plan has its tests, and nothing else got one: a repo test the change
@@ -150,16 +154,14 @@ tickets progress at different speeds; never block one on another.
    - the ticket's regression test, one item: added or updated in the worktree's
      `Source\Symmetry.TAS\` and committed with the change, asserts the behaviour the
      ticket exists for, written per the sub-skill, its queued runs back as expected and its
-     proofs proved (till then `written, queued`; `written, not run` with why); no duplicate of a
-     covered feature; the passing and proof run ids in `HANDOVER.md`'s `Regression tests` row,
-     never the test's `description`;
+     proofs proved; no duplicate of a covered feature; its row never quotes the test's
+     `description`;
    - the characterization tests from step 3 were added before the change and still pass, or each
      one the change deliberately alters is listed with its old and new behaviour;
    - for each risk, at least one test reaches the change through the entry point it is used by (the
      public API, the real start and stop, the UI), not an internal call, and drives each failure the
      impact list names, and each edge case the risk has, to its worst form (stuck, not just slow).
      A test that passes without reaching that case is listed as not verifying it;
-   - every open item from step 3 is done, or listed in the report as not done, with why;
    - no known blocking issue, no temporary or debug code in the repos, and the diff is coherent
      and scoped to the ticket, with any module-map change (see [Module maps](#module-maps))
      verified and listed apart from the ticket change;
@@ -171,15 +173,13 @@ tickets progress at different speeds; never block one on another.
      `duplicate` fails this item. No row says "or".
 8. **Close out honestly.** Jira status and worklog match reality: a logging-only or partial
    deliverable is not "fixed". Commit, push, or PR only on the user's explicit say-so. Report per
-   ticket: what changed, what you verified and how, what you could not verify, each open item and
-   its state, each impact-list entry and how the change handles it, any behaviour the change
+   ticket: what changed, what you verified and how, what you could not verify, each requirement
+   (open item) and its state, each `LOCAL ONLY` line close-check printed, each impact-list entry and how the change handles it, any behaviour the change
    deliberately alters, and which module
    maps were added or refreshed — they go in their own commit in the same PR when the user commits.
    Write it into `HANDOVER.md` and say in the report what went under each heading: `Changed and
-   verified`, `Left and next step`, `Regression tests`: `path | covers | command line`,
-   `Tools`: the step-7 rows bar duplicates, copied in at their
-   final paths as `path | what it does | command line`, e.g.
-   `<root>\_tools\net\Send-Traffic.ps1 | sends requests at a set rate | Send-Traffic.ps1 -Rate 50`.
+   verified`, `Left and next step`, `Regression tests`, `Tools` (the step-7 rows bar duplicates,
+   at their final paths), rows as [references/close-check.md](references/close-check.md) gives.
    If the ticket taught a reusable technique, write an article by
    `C:\repos\articles\WRITING.md` when it exists. Last, the retro: read
    [references/ledger.md](references/ledger.md), put `ledger.mjs report --ticket <KEY>`'s block in the
@@ -197,10 +197,9 @@ constrain the build.
 The ticket dir (`<root>\<TICKET>\`, beside the worktrees, in no repo, never committed) holds:
 
 - **`HANDOVER.md`**: created with the worktrees, its first line `ticket-quest: <commit>` from
-  `node scripts/ledger.mjs version` (a build-on keeps it and adds the current one if it differs),
-  updated after each verified task and at close-out, read first on pickup. Headings, each filled: `Goal and repos` · `Open items, baseline, impact`
-  (each with its state) · `Changed and verified` · `Left and next step` · `Regression tests` ·
-  `Tools` (rows as in step 8). Each update rewrites every heading to the current state, a
+  `node scripts/ledger.mjs version`, updated after each verified task and at close-out, read
+  first on pickup. Headings, each filled, as [references/close-check.md](references/close-check.md)
+  lists them. Each update rewrites every heading to the current state, a
   snapshot: stale lines replaced, done or superseded ones removed; history is in git. Handover
   notes live only here, never on the Jira ticket.
 - **`tools\`**: this ticket's `repro` and `seed` helpers (below).

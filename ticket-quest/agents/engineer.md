@@ -67,8 +67,8 @@ Return these headings, every one, even when the answer is "none":
 - **Files changed** — the list, from `git status`, not from memory.
 - **Decisions** — anything you chose between alternatives, and why.
 - **Checks run** — each build/test command and its environment.
-- **Results** — pass/fail per check, with the relevant output pasted for anything that failed or
-  that you could not run.
+- **Results** — pass/fail per check with its count (`N passed of M`; a filter that ran 0 tests is
+  not a pass), with the relevant output pasted for anything that failed or that you could not run.
 - **Regression test** — its path, added or updated, what it asserts, and the runner commands for
   its run and each fail proof. Don't run it: the machine fits one run at a time, so the
   orchestrator queues them.
