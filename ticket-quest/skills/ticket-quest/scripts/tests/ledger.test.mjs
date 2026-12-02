@@ -1,11 +1,11 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { latestByKey, readRows, rowsFromReview, validateRow } from '../ledger.mjs';
+import { commitAt, latestByKey, readRows, rowsFromReview, validateRow } from '../ledger.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../ledger.mjs', import.meta.url));
 
@@ -154,4 +154,44 @@ test('import-review reads --file and needs --source', () => {
   const r = cli('import-review', dir, '--source', 'user-review', '--file', 'review-findings.prev.json');
   assert.equal(r.code, 0, r.err);
   assert.equal(readRows(ledgerFile).rows.length, 1);
+});
+
+function makeHistoryRepo(date) {
+  const repo = join(tmp, 'vellum');
+  const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', env: { ...process.env, GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date } }).trim();
+  mkdirSync(join(repo, 'ticket-quest'), { recursive: true });
+  execFileSync('git', ['init', '--quiet', '-b', 'main', repo]);
+  git('config', 'user.email', 't@t');
+  git('config', 'user.name', 't');
+  writeFileSync(join(repo, 'ticket-quest', 'SKILL.md'), 'x');
+  git('add', '.');
+  git('commit', '--quiet', '-m', 'init');
+  return { repo, commit: git('rev-parse', '--short=12', 'HEAD') };
+}
+
+test('commitAt picks the newest commit at or before the review', () => {
+  const h = [{ commit: 'c3', date: '2026-11-03T00:00:00Z' }, { commit: 'c2', date: '2026-11-02T00:00:00Z' }];
+  assert.equal(commitAt(h, '2026-11-02T12:00:00Z'), 'c2');
+  assert.equal(commitAt(h, '2026-11-04T00:00:00Z'), 'c3');
+  assert.equal(commitAt(h, '2026-10-01T00:00:00Z'), null);
+});
+
+test('backfill imports both generations, marks rows, skips _ dirs, and is idempotent', () => {
+  const { repo, commit } = makeHistoryRepo('2026-09-01T00:00:00Z');
+  writeReview(join(root, 'SYM-1'), [finding()], 'review-findings.prev.json', '2026-10-01T00:00:00Z');
+  writeReview(join(root, 'SYM-1'), [finding()], 'review-findings.json', '2026-10-02T00:00:00Z');
+  writeReview(join(root, '_tools'), [finding()]);
+  const first = cli('backfill', '--history', repo);
+  assert.equal(first.code, 0, first.err);
+  assert.deepEqual(JSON.parse(lastLine(first)), { ok: true, tickets: 1, imported: 2, unchanged: 0 });
+  const rows = readRows(ledgerFile).rows;
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every(r => r.backfilled === true && r.source === 'user-review' && r.skillCommit === commit));
+  assert.equal(JSON.parse(lastLine(cli('backfill', '--history', repo))).imported, 0);
+});
+
+test('backfill with no ticket-quest history exits 1', () => {
+  const empty = join(tmp, 'empty');
+  execFileSync('git', ['init', '--quiet', empty]);
+  assert.equal(cli('backfill', '--history', empty).code, 1);
 });

@@ -6,6 +6,7 @@
 //   node ledger.mjs version
 //   node ledger.mjs add <row.json>                       a row, or an array of rows
 //   node ledger.mjs import-review <ticketDir> --source <s> [--file review-findings.json]
+//   node ledger.mjs backfill [--history C:\repos\agent.vellum.lib]   every saved review, as user-review
 //   [--root C:\repos\ticket-work]                         the ledger is <root>\_ledger\
 //
 // Exit codes: 0 ok; 1 bad arguments or an invalid row (stderr names the field); 2 I/O failure.
@@ -141,6 +142,45 @@ function importFile(root, file, source, skillCommitOf, extra) {
   return { imported: changed.length, unchanged: rows.length - changed.length };
 }
 
+export function commitAt(history, iso) {
+  const t = Date.parse(iso);
+  return history.find(h => Date.parse(h.date) <= t)?.commit ?? null;
+}
+
+function skillHistory(checkout) {
+  let out;
+  try {
+    out = execFileSync('git', ['-C', checkout, 'log', '--format=%h|%cI', '--abbrev=12', '--', 'ticket-quest'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (e) {
+    throw new ExitError(1, `${checkout}: cannot read git history: ${String(e.stderr || e.message).trim()}`);
+  }
+  const history = out.trim().split('\n').filter(Boolean).map(l => {
+    const [commit, date] = l.split('|');
+    return { commit, date };
+  });
+  if (!history.length) throw new ExitError(1, `${checkout}: no commits touch ticket-quest/; pass --history <vellum checkout>`);
+  return history;
+}
+
+function backfill(root, checkout) {
+  const history = skillHistory(checkout);
+  // A review older than every commit still came from the oldest version there is.
+  const skillCommitOf = (review) => commitAt(history, review.reviewedAt) ?? history.at(-1).commit;
+  const total = { tickets: 0, imported: 0, unchanged: 0 };
+  for (const d of readdirSync(root, { withFileTypes: true })) {
+    if (!d.isDirectory() || d.name.startsWith('_')) continue;
+    const files = ['review-findings.prev.json', 'review-findings.json'].map(f => join(root, d.name, f)).filter(existsSync);
+    if (!files.length) continue;
+    total.tickets++;
+    for (const f of files) {
+      const r = importFile(root, f, 'user-review', skillCommitOf, { backfilled: true });
+      total.imported += r.imported;
+      total.unchanged += r.unchanged;
+    }
+  }
+  return total;
+}
+
 function readJson(file) {
   try { return JSON.parse(readFileSync(file, 'utf8')); } catch (e) {
     throw new ExitError(existsSync(file) ? 1 : 2, `cannot read ${file}: ${e.message}`);
@@ -157,7 +197,7 @@ function complete(root, row) {
 }
 
 export function parseArgs(argv) {
-  const opts = { root: 'C:\\repos\\ticket-work', source: null, file: 'review-findings.json', positional: [] };
+  const opts = { root: 'C:\\repos\\ticket-work', source: null, file: 'review-findings.json', history: 'C:\\repos\\agent.vellum.lib', positional: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => {
@@ -167,6 +207,7 @@ export function parseArgs(argv) {
     if (a === '--root') opts.root = value();
     else if (a === '--source') opts.source = value();
     else if (a === '--file') opts.file = value();
+    else if (a === '--history') opts.history = value();
     else if (a.startsWith('--')) throw new ExitError(1, `unknown flag ${a}`);
     else opts.positional.push(a);
   }
@@ -188,6 +229,9 @@ const COMMANDS = {
     if (!SOURCES.includes(opts.source)) throw new ExitError(1, `source: '${opts.source}' is not one of ${SOURCES.join(', ')}`);
     const skillCommitOf = (review) => handoverVersion(opts.root, review.ticketKey) ?? skillVersion();
     return importFile(opts.root, join(ticketDir, opts.file), opts.source, skillCommitOf, {});
+  },
+  backfill(opts) {
+    return backfill(opts.root, opts.history);
   },
 };
 
