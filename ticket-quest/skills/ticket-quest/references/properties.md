@@ -33,8 +33,9 @@ In the repo's own names, under `Test plan` in `HANDOVER.md` (forms in [close-che
 
 ## Proof that the test can fail
 
-1. Copy the covered code to a scratch folder outside the ticket dir (a detached `git worktree add`
-   at the change, or a copy). Never plant a defect in the worktree, not even to revert it.
+1. Copy the worktree, with its uncommitted change and the new tests, to a scratch folder outside
+   the ticket dir; a `git worktree add` would check out the base without them. Never plant a defect
+   in the worktree, not even to revert it.
 2. Plant one defect the property should catch (the reload resets state; the timeout never fires).
 3. Run the property's test there; save the red output to `<ticketDir>\proofs\<name>.txt`, its first
    line naming the defect.

@@ -51,6 +51,16 @@
         6
       ],
       "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "2a755a4 + review fixes (properties.md: copy the worktree, not git worktree add; close-check: state without property refused, malformed property message, directory proof) (flt-5402 only; reference and script change)",
+      "scores": [
+        6,
+        6,
+        6
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
     }
   ]
 }

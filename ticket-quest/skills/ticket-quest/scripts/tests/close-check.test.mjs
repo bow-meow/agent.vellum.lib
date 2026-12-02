@@ -119,6 +119,21 @@ test('checkProperties refuses a missing, empty or outside proof, and passes one 
   assert.deepEqual(checkProperties(parseHandover(fullHandover()), dir), []);
 });
 
+test('checkPlan names the property form when a property line is malformed', () => {
+  const r = checkPlan(parseHandover(fullHandover({ testPlan: [...SECTIONS.testPlan, '- property (invariant, bounded): x — T'] })));
+  assert.match(r.find(x => x.check === 'plan').message, /invariant\|precondition\|postcondition\|liveness.*; proof: proofs\\<name>\.txt/);
+});
+
+test('checkProperties refuses a state machine with no property, and a proof path that is a directory', () => {
+  const dir = join(root, 'SYM-1');
+  mkdirSync(join(dir, 'proofs', 'adir'), { recursive: true });
+  const r = checkProperties(parseHandover(fullHandover({ testPlan: [...SECTIONS.testPlan, STATE] })), dir);
+  assert.deepEqual(r.map(x => [x.check, x.step]), [['property', 'test-plan']]);
+  const d = checkProperties(parseHandover(fullHandover({ testPlan: [...SECTIONS.testPlan, STATE,
+    '- property (invariant, bounded): x can be false — T; proof: proofs\\adir'] })), dir);
+  assert.equal(d.length, 1);
+});
+
 test('checkPlan refuses a requirement line in no known form', () => {
   const r = checkPlan(parseHandover(fullHandover({ requirements: ['- [x] a, done'] })));
   assert.ok(r.some(x => x.item === '- [x] a, done'));

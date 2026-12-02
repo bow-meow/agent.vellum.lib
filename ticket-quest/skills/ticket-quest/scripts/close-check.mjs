@@ -10,7 +10,7 @@
 // The last stdout line is always a JSON summary.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { appendRows, changedRows, latestByKey, ledgerDir, readRows, skillVersion, versionIn } from './ledger.mjs';
@@ -86,7 +86,10 @@ export function checkPlan(h) {
   const plan = h.sections['Test plan'];
   if (plan?.length) {
     for (const raw of plan.filter(l => !TEST_PLAN_RE.test(l) && !STATE_RE.test(l) && !PROPERTY_RE.test(l))) {
-      out.push(refusal('plan', raw, `test plan line needs "risk:", "no risk:", "regression:", "state:" or "property (<kind>, <level>):" in its form (references/close-check.md): ${raw}`, 'test-plan'));
+      const form = /^- property\b/.test(raw)
+        ? 'property line needs "- property (<invariant|precondition|postcondition|liveness>, <exhaustive|bounded|sampled>): <sentence> — <test>; proof: proofs\\<name>.txt"'
+        : 'test plan line needs "risk:", "no risk:", "regression:" or "state:", then " — " and a reason';
+      out.push(refusal('plan', raw, `${form}: ${raw}`, 'test-plan'));
     }
     const regressions = plan.filter(l => l.match(TEST_PLAN_RE)?.[1] === 'regression');
     if (regressions.length !== 1) {
@@ -106,14 +109,17 @@ const isZeroCount = (s) => {
 export function checkProperties(h, ticketDir) {
   const out = [];
   const proofs = resolve(ticketDir, 'proofs');
-  for (const raw of h.sections['Test plan'] ?? []) {
+  const plan = h.sections['Test plan'] ?? [];
+  if (plan.some(l => STATE_RE.test(l)) && !plan.some(l => PROPERTY_RE.test(l))) {
+    out.push(refusal('property', 'state', 'test plan names a state machine but has no property line for it (references/properties.md)', 'test-plan'));
+  }
+  for (const raw of plan) {
     const m = raw.match(PROPERTY_RE);
     if (!m) continue;
     const file = resolve(ticketDir, m[5].replace(/\\/g, '/'));
     const inside = file.startsWith(proofs + sep);
-    if (!inside || !existsSync(file) || !readFileSync(file, 'utf8').trim()) {
-      out.push(refusal('property', raw, `property has no saved proof under ${proofs}: ${m[5]}`, 'verify'));
-    }
+    const held = inside && existsSync(file) && statSync(file).isFile() && readFileSync(file, 'utf8').trim();
+    if (!held) out.push(refusal('property', raw, `property has no saved proof under ${proofs}: ${m[5]}`, 'verify'));
   }
   return out;
 }
