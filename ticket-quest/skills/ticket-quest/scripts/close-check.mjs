@@ -76,7 +76,7 @@ export function checkPlan(h) {
   for (const [name, step] of Object.entries(need)) {
     if (!h.sections[name]?.length) out.push(refusal('plan', name, `missing section ${name}`, step));
   }
-  for (const raw of (h.sections.Requirements ?? []).filter(l => l.startsWith('- ['))) {
+  for (const raw of h.sections.Requirements ?? []) {
     if (!parseRequirement(raw)) {
       out.push(refusal('plan', raw, `requirement not in a known form ([ ], [x] ... (evidence: ...), [~] ... (dropped: ...)): ${raw}`, 'scope'));
     }
@@ -94,27 +94,35 @@ export function checkPlan(h) {
   return out;
 }
 
+const COUNT_RE = /\b(\d+)\s*(?:\/|of)\s*\d+\b|\b(\d+)\s*(?:tests?\s+|specs?\s+)?(?:pass(?:ed|es)?|passing|green|proved)\b/i;
+const RUN_ID_RE = /\b\d{8}-\d{6}\b/;
+const isZeroCount = (s) => {
+  const m = (s ?? '').match(COUNT_RE);
+  return !!m && Number(m[1] ?? m[2]) === 0;
+};
+
 export function checkRequirements(h) {
   return h.requirements.flatMap(r => {
     if (r.state === ' ') return [refusal('requirement', r.text, `not done: ${r.text}`, 'scope')];
-    if (r.state === 'x' && !isCheckable(r.evidence)) {
-      return [refusal('requirement', r.text, `evidence names nothing checkable (a \`command\`, file:line, run id, count or commit): ${r.raw}`, 'scope')];
+    if (r.state === 'x' && (!isCheckable(r.evidence) || isZeroCount(r.evidence))) {
+      return [refusal('requirement', r.text, `evidence names nothing checkable (a \`command\`, file:line, run id, non-zero count or commit): ${r.raw}`, 'scope')];
     }
     if (r.state === '~' && !r.dropped) return [refusal('requirement', r.text, `dropped with no reason: ${r.raw}`, 'scope')];
     return [];
   });
 }
 
-const COUNT_RE = /\b(\d+)\s*(?:\/|of)\s*\d+\b|\b(\d+) passed\b/;
+const PASS_RE = /\b(pass|passes|passed|green)\b/i;
+const TEST_CONTEXT_RE = /\b(tests?|specs?|suite|proofs?|runs?|ran)\b/i;
 
 // "Tests pass" over a filter that matched nothing reads the same as a real pass, so the count is required.
+// A line is a test claim only when it names tests or carries a count: "passes [] through" is prose.
 export function checkTestClaims(h) {
   return (h.sections['Changed and verified'] ?? []).flatMap(line => {
-    if (!/\b(pass|passes|passed|green)\b/i.test(line)) return [];
-    const m = line.match(COUNT_RE);
-    if (!m) return [refusal('test-count', line, `a pass with no count (N passed of M): ${line}`, 'verify')];
-    if (Number(m[1] ?? m[2]) === 0) return [refusal('test-count', line, `a pass over zero tests: ${line}`, 'verify')];
-    return [];
+    if (!PASS_RE.test(line) || !(TEST_CONTEXT_RE.test(line) || COUNT_RE.test(line))) return [];
+    if (isZeroCount(line)) return [refusal('test-count', line, `a pass over zero tests: ${line}`, 'verify')];
+    if (COUNT_RE.test(line) || RUN_ID_RE.test(line)) return [];
+    return [refusal('test-count', line, `a pass with no count (N passed of M) or run id: ${line}`, 'verify')];
   });
 }
 
@@ -123,7 +131,8 @@ const TABLE_HEADER_RE = /^\|?\s*(path\s*\|\s*covers|[-:| ]+$)/i;
 // A TAS run has a run id; a unit or integration row proves itself with its count.
 export function checkRegression(h) {
   return (h.sections['Regression tests'] ?? []).filter(l => l.includes('|') && !TABLE_HEADER_RE.test(l)).flatMap(row => {
-    if (/\b\d{8}-\d{6}\b/.test(row) || COUNT_RE.test(row) || /not run\s*[:—-]\s*\S/.test(row)) return [];
+    if (/not run\s*[:—-]\s*\S/.test(row) || RUN_ID_RE.test(row)) return [];
+    if (COUNT_RE.test(row) && !isZeroCount(row)) return [];
     return [refusal('regression', row, `regression row with no run id (or "not run: <why>"): ${row}`, 'regression')];
   });
 }
@@ -142,12 +151,12 @@ export function checkFindings(review, decisions) {
       if (isBlocker(f)) return no('a blocker cannot be deferred');
       return /cost/i.test(why) ? [] : no('deferred without naming its cost');
     }
+    // amag-pr-review's record-fix stores the fix's own diff on the finding: that is the evidence.
+    if (f.state === 'fixed' && f.fix?.files?.length) return [];
     if (USER_DECISION_RE.test(why)) {
       const quoted = decisionLines.some(l => l.includes(f.id) && l.includes('"'));
       return quoted ? [] : no('a user decision needs a DECISIONS.md row with this id quoting the user');
     }
-    // amag-pr-review's record-fix stores the fix's own diff on the finding: that is the evidence.
-    if (f.state === 'fixed' && f.fix?.files?.length) return [];
     return isCheckable(why) ? [] : no(`resolution names nothing checkable: ${why || '(none)'}`);
   });
 }
@@ -173,16 +182,28 @@ export function changedLines(worktree, base) {
   }
   for (const p of git(worktree, ['ls-files', '--others', '--exclude-standard']).split('\n').filter(Boolean)) {
     paths.add(p);
-    for (const line of readFileSync(join(worktree, p), 'utf8').split(/\r?\n/)) added.push({ path: p, line });
+    let bytes;
+    try { bytes = readFileSync(join(worktree, p)); } catch (e) {
+      throw new ExitError(2, `${worktree}: cannot read untracked ${p}: ${e.message}`);
+    }
+    // git's own binary test: a NUL byte in the first 8000 bytes.
+    if (bytes.subarray(0, 8000).includes(0)) continue;
+    for (const line of bytes.toString('utf8').split(/\r?\n/)) added.push({ path: p, line });
   }
   return { paths: [...paths], added };
 }
 
+function compile(pattern, source) {
+  try { return new RegExp(pattern); } catch (e) {
+    throw new ExitError(2, `${source}: bad pattern '${pattern}': ${e.message}`);
+  }
+}
+
 export function checkLeftovers(changes, rules, waivers, repoName) {
   const refusals = [], localOnly = [], seen = new Set();
-  const mine = waivers.filter(w => w.repo === repoName);
+  const mine = waivers.filter(w => w.repo === repoName).map(w => ({ ...w, re: compile(w.pattern, 'waivers.json') }));
   for (const rule of rules) {
-    const re = new RegExp(rule.pattern);
+    const re = compile(rule.pattern, 'leftovers.json');
     const hits = rule.kind === 'path'
       ? changes.paths.filter(p => re.test(p)).map(p => ({ path: p, text: p }))
       : changes.added.filter(a => re.test(a.line)).map(a => ({ path: a.path, text: a.line }));
@@ -190,7 +211,7 @@ export function checkLeftovers(changes, rules, waivers, repoName) {
       const item = `${rule.id}: ${hit.path}`;
       if (seen.has(item)) continue;
       seen.add(item);
-      const waiver = mine.find(w => new RegExp(w.pattern).test(hit.text));
+      const waiver = mine.find(w => w.re.test(hit.text));
       if (waiver?.localOnly) localOnly.push(`${repoName}: ${item} (${waiver.reason})`);
       else if (!waiver) refusals.push(refusal('leftover', item, `${repoName}: ${item} — ${rule.why}`, 'verify'));
     }
@@ -299,6 +320,7 @@ const COMMANDS = {
     const refusals = [...checkPlan(h), ...checkRequirements(h), ...checkTestClaims(h), ...checkRegression(h),
       ...checkFindings(review, decisions), ...worktrees.refusals];
     report(refusals);
+    if (!review) console.log('NOTE: no review-findings.json in the ticket dir, so no findings were checked.');
     for (const l of worktrees.localOnly) console.log(`LOCAL ONLY, never commit: ${l}`);
     if (!opts.noLedger) recordGate(opts, ticketDir, h.key, refusals);
     return { refusals, localOnly: worktrees.localOnly };

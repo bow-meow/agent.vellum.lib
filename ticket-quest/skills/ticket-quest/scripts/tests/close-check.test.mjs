@@ -277,3 +277,52 @@ test('checkFindings accepts a fixed finding with a recorded fix, and a "User:" d
   assert.deepEqual(checkFindings(review, '').map(x => x.item), ['f2', 'f3']);
   assert.deepEqual(checkFindings(review, '| f3 | user said "accept it" |').map(x => x.item), ['f2']);
 });
+
+test('checkTestClaims judges test lines only, and accepts real count phrasings and run ids', () => {
+  const r = checkTestClaims(parseHandover(fullHandover({ changed: [
+    '- web: only device-data.service.ts passes [] and null',
+    '- CorrelationId passed through to the handler',
+    '- ng build passes',
+    '- full web suite 106 files / 1315 pass',
+    '- 21 files / 200 tests pass',
+    '- TAS run 20261130-135644-45376: passed (56 steps)',
+    '- unit tests pass',
+    '- tests passed: 0 of 4 ran'] })));
+  assert.deepEqual(r.map(x => x.item), ['- unit tests pass', '- tests passed: 0 of 4 ran']);
+});
+
+test('checkPlan refuses a Requirements line that is not a requirement', () => {
+  const r = checkPlan(parseHandover(fullHandover({ requirements: ['- Skip readers already current', '* [ ] e'] })));
+  assert.deepEqual(r.filter(x => x.step === 'scope').map(x => x.item), ['- Skip readers already current', '* [ ] e']);
+});
+
+test('zero-run evidence is refused in requirements and regression rows', () => {
+  const h = parseHandover(fullHandover({
+    requirements: ['- [x] a (evidence: 0 of 0 passed)'],
+    regression: ['a.json | x | 0/0 passed'] }));
+  assert.deepEqual(checkRequirements(h).map(x => x.item), ['a']);
+  assert.equal(checkRegression(h).length, 1);
+});
+
+test('changedLines skips binary untracked files', () => {
+  const wt = makeWorktree(join(tmp, 'wt'));
+  writeFileSync(join(wt, 'pic.png'), Buffer.from([0x89, 0x50, 0x00, 0x48, 0x41, 0x43, 0x4b, 0x0a]));
+  const c = changedLines(wt, 'main');
+  assert.ok(c.paths.includes('pic.png'));
+  assert.ok(!c.added.some(a => a.path === 'pic.png'));
+});
+
+test('a bad waiver pattern exits 2 with a summary line', () => {
+  const dir = ticketDir('SYM-1', fullHandover({ requirements: ['- [x] a (evidence: `dotnet test` 4 of 4)'] }));
+  makeWorktree(join(dir, 'symmetryclassic'));
+  mkdirSync(join(root, '_ledger'), { recursive: true });
+  writeFileSync(join(root, '_ledger', 'waivers.json'), JSON.stringify([{ repo: 'symmetryclassic', pattern: '(', localOnly: true }]));
+  const r = cli('close', dir, '--base', 'symmetryclassic=main', '--no-ledger');
+  assert.equal(r.code, 2);
+  assert.match(r.summary.error, /waivers\.json/);
+});
+
+test('a fixed finding with a recorded fix passes even when its resolution starts "User:"', () => {
+  const review = { findings: [{ id: 'f16', state: 'fixed', resolution: 'User: format checks only', fix: { files: ['a.cs'] } }] };
+  assert.deepEqual(checkFindings(review, ''), []);
+});

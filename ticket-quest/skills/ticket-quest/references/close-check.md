@@ -10,7 +10,9 @@ node scripts/close-check.mjs plan  <ticketDir>                           before 
 node scripts/close-check.mjs close <ticketDir> --base <repoDir>=<base>...  first item of the completion gate
 ```
 
-`close` needs one `--base` per worktree in the ticket dir (the base confirmed in step 1). Exit `0`
+`close` needs one `--base` per worktree in the ticket dir (the base confirmed in step 1), a parked or
+spare worktree included: move one out of the ticket dir if it is not part of the change. Both take
+`--root <dir>` (default `C:\repos\ticket-work`). Exit `0`
 pass; `1` refused, each refusal printed as `REFUSED <check>: ...`; `2` bad arguments or a file it
 can't read. `close` also records each refusal as a `gate` row in the [miss ledger](ledger.md), and
 closes it as `fixed` once it passes; `--no-ledger` skips that for a dry run.
@@ -34,8 +36,8 @@ these headings in order: `Goal and repos` · `Requirements` · `Baseline and imp
   (`N of M`, `N/M`, `N passed`) or a commit.
 - **Test plan**: `- risk: <behaviour> — <reason>`, `- no risk: <behaviour> — <reason>`, and exactly
   one `- regression: <path> — <what it asserts>`.
-- **Changed and verified**: any line saying a test passed carries its count, and the count is not
-  zero.
+- **Changed and verified**: one test claim per line; a line saying tests passed carries its count
+  (`N of M`, `N/M`, `N passed`) or the run's id, and the count is not zero.
 - **Regression tests**: `path | covers | command line` rows, each with its passing and proof run
   ids (a unit or integration row: its count), or `not run: <why>`. `queued` is not a state to
   close on.
@@ -46,11 +48,11 @@ these headings in order: `Goal and repos` · `Requirements` · `Baseline and imp
 
 | Check | Refused |
 |---|---|
-| plan | a missing or empty Requirements, Baseline and impact or Test plan; a line in no known form |
+| plan | a missing or empty Requirements, Baseline and impact or Test plan; a line under Requirements or Test plan in no known form |
 | requirement | `[ ]`; `[x]` without checkable evidence; `[~]` without a reason |
-| test-count | a pass with no count, or over zero tests |
-| regression | a row with no run id, no count and no `not run: <why>` |
-| finding | in `review-findings.json`: `open`; a resolution naming nothing checkable (a `fixed` finding with a recorded fix passes); `deferred` without its cost, or of a blocker (`blocking` or `High`); a user decision (`User decision`, `User:`) with no `DECISIONS.md` row holding the finding's id and the user's quoted words |
+| test-count | a test pass with no count or run id, or over zero tests |
+| regression | a row with no run id, no non-zero count and no `not run: <why>` |
+| finding | in `review-findings.json`: `open`; a resolution naming nothing checkable (a `fixed` finding with a recorded fix passes); `deferred` without its cost, or of a blocker (`blocking` or `High`); a user decision (`User decision`, `User:`, `Dismissed by the user`) with no `DECISIONS.md` row holding the finding's id and the user's quoted words. No file: nothing checked, and the output says so |
 | leftover | in each worktree's diff against its base, committed, uncommitted or untracked: a rule in [leftovers.json](leftovers.json) (a justfile, a repro or seed script, a dev-pack version, a debug marker) |
 
 A leftover a waiver in `C:\repos\ticket-work\_ledger\waivers.json` marks `localOnly` for that repo is
