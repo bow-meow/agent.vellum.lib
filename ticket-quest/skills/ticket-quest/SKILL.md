@@ -9,7 +9,8 @@ description: >-
 Run 1..N assigned Jira tickets end to end: an isolated git worktree per ticket, bounded engineering
 tasks delegated to the cheapest model that can do them, a Fable advisor consulted only when the
 evidence calls for it, and you verifying every claim before a ticket is called done. Commit only
-when the user says so. One ticket or ten, the disciplines are the same; with one you run one lane.
+when the user says so. One ticket or ten, the disciplines are the same; with one you run one lane. Given an end
+time and nobody to ask ("until 7am"): read [references/unattended.md](references/unattended.md) first.
 
 **Opus 5.5 owns. Sonnet builds. Haiku looks and runs. Opus takes the hard and the sensitive. Fable
 advises.** Delegate execution, not ownership: you stay responsible for the plan, the progress, the
@@ -29,8 +30,7 @@ verification, and the decision that the work is complete.
 Before the first delegation, read [references/model-routing.md](references/model-routing.md): it
 says which model takes which task. The engineer defaults to Sonnet and you set the model on each
 dispatch. A few risk-free lines in one file you make yourself; a scout only reports, so its claims
-still go through the Iron Law; and after one Sonnet attempt and one corrective attempt the task
-goes to Opus or the advisor, never a third try on the same model.
+still go through the Iron Law.
 
 ## The Iron Law
 

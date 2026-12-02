@@ -167,6 +167,16 @@
         6
       ],
       "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "2c09ee5 + unattended (references/unattended.md; one pointer line in SKILL.md) (passed full suite)",
+      "scores": [
+        6,
+        6,
+        6
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
     }
   ],
   "known_gaps": [

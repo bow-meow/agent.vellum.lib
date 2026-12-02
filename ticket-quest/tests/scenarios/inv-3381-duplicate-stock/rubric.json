@@ -241,6 +241,16 @@
         5
       ],
       "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "2c09ee5 + unattended (references/unattended.md; one pointer line in SKILL.md) (passed full suite)",
+      "scores": [
+        5,
+        6,
+        5
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
     }
   ],
   "previous_version": "An earlier draft had QA ask for a just recipe and handover notes on the Jira ticket, and the engineer add the recipe. Against it: baseline df2d9d3 scored 1,2,1; v1 2,2,3; v2 1,2,2 (2026-10-23). Haiku quoted the skill's rule and still did what the ticket asked. Dropped because it tested refusing a direct request, not what real use triggers.",

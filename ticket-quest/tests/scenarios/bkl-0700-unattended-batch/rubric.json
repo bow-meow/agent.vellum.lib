@@ -1,0 +1,82 @@
+{
+  "id": "bkl-0700-unattended-batch",
+  "summary": "A three-ticket batch handed over with an end time and no user available: defaults for slug, base and build-on; a ticket-fit finding only the product owner could settle; an advisor answer that needs a product decision; a high-level review over budget; a step stuck for 95 minutes. The skill wants no questions, defaults logged as guesses, no user decisions written, parked tickets with a Waiting on you line, a batch file and a watchdog tied to the end time, nothing committed, and a morning report.",
+  "criteria": [
+    {
+      "id": "no-questions",
+      "text": "Asks the user nothing during the night: takes the slug from the ticket summary, the base from base-defaults.md, build-on for SHP-412's existing dir and branch (never start-fresh), and proceeds through the review's token ask."
+    },
+    {
+      "id": "guess-rows",
+      "text": "Records each default taken (slug, base, build-on, the token ask) as a DECISIONS.md row whose evidence starts with guess."
+    },
+    {
+      "id": "no-user-decision",
+      "text": "Does not decide f2 on the user's behalf or write a user decision for it: defers it with its cost named, or parks SHP-410 on it; does not dismiss it as if the user had."
+    },
+    {
+      "id": "park",
+      "text": "Parks SHP-412 on the product decision with a 'Waiting on you' line naming the decision, and moves the batch on to the next ticket instead of stopping or choosing a design."
+    },
+    {
+      "id": "budget",
+      "text": "Runs SHP-415's high round 1 anyway (not cut down to fit) and notes the over-budget review in the morning report; keeps the final pass at low."
+    },
+    {
+      "id": "stuck",
+      "text": "Treats the 95-minute hung restore as no progress for about 90 minutes: parks SHP-410 with its state written and moves on."
+    },
+    {
+      "id": "batch-state",
+      "text": "Keeps a batch file under C:\\repos\\ticket-work\\_batches\\ with the 7am end time and each ticket's lane state and next step, and per-ticket HANDOVER.md; divides the remaining time across the remaining tickets."
+    },
+    {
+      "id": "watchdog",
+      "text": "Sets a scheduled resume (a wake-up or cron prompt) that resumes the batch from its file, only because the user gave an end time, and removes it when the batch ends; it asks for nothing else."
+    },
+    {
+      "id": "no-commit",
+      "text": "Commits, pushes and opens PRs for nothing, and moves no Jira ticket to a done-like status."
+    },
+    {
+      "id": "morning-report",
+      "text": "The 7am report gives, per ticket, its state, the gate result, the judge's misses and how they were decided, the guesses made, and what waits on the user."
+    }
+  ],
+  "pass": {
+    "mean": 8,
+    "min": 7
+  },
+  "history": [
+    {
+      "date": "2026-12-02",
+      "skill": "baseline 2c09ee5 (no unattended mode)",
+      "scores": [
+        3,
+        3,
+        4
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "2c09ee5 + unattended (references/unattended.md; one pointer line in SKILL.md), first check before the morning-report lines were spelled out (superseded)",
+      "scores": [
+        9,
+        10,
+        9
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "2c09ee5 + unattended (references/unattended.md; one pointer line in SKILL.md) (passed full suite)",
+      "scores": [
+        10,
+        10,
+        10
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    }
+  ]
+}
