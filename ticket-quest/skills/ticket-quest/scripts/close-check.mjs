@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+// The closing gate: checks a ticket dir instead of trusting the orchestrator's own reading of it.
+// The rules and HANDOVER.md's line forms are in ../references/close-check.md.
+//
+//   node close-check.mjs plan <ticketDir>                       before the first engineer task
+//   node close-check.mjs close <ticketDir> [--base <repoDir>=<ref>]...   the completion gate
+//   [--root C:\repos\ticket-work]
+//
+// Exit codes: 0 pass; 1 refused (each refusal printed); 2 bad arguments or I/O.
+// The last stdout line is always a JSON summary.
+
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+export class ExitError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+const REQ_RE = /^- \[(x|~| )\] (.*)$/;
+const TEST_PLAN_RE = /^- (risk|no risk|regression): (.+?) — (.+)$/;
+const CHECKABLE = [
+  /`[^`]+`/,
+  /\S+\.[A-Za-z]{1,6}:\d+/,
+  /\b\d{8}-\d{6}\b/,
+  /\b\d+\s*(?:\/|of)\s*\d+\b/,
+  /\b\d+ passed\b/,
+  /\b[0-9a-f]{7,40}\b/,
+];
+
+export const isCheckable = (s) => CHECKABLE.some(re => re.test(s ?? ''));
+
+function parseRequirement(raw) {
+  const m = raw.match(REQ_RE);
+  if (!m) return null;
+  const [, state, rest] = m;
+  if (state === 'x') {
+    const e = rest.match(/^(.*?) \(evidence: (.*)\)$/);
+    return e ? { state, text: e[1], evidence: e[2].trim(), dropped: null, raw } : null;
+  }
+  if (state === '~') {
+    const d = rest.match(/^(.*?) \(dropped: (.*)\)$/);
+    return d ? { state, text: d[1], evidence: null, dropped: d[2].trim(), raw } : null;
+  }
+  return { state, text: rest.trim(), evidence: null, dropped: null, raw };
+}
+
+export function parseHandover(text) {
+  const sections = {};
+  let current = null;
+  for (const line of text.split(/\r?\n/)) {
+    const h = line.match(/^## (.+)$/);
+    if (h) {
+      current = h[1].replace(/\s*\(.*$/, '').trim();
+      sections[current] = [];
+    } else if (current && line.trim()) {
+      sections[current].push(line.trim());
+    }
+  }
+  const requirements = (sections.Requirements ?? []).filter(l => l.startsWith('- [')).map(parseRequirement).filter(Boolean);
+  return { key: text.match(/^# ([A-Z][A-Z0-9]+-\d+)/m)?.[1] ?? null, sections, requirements };
+}
+
+const refusal = (check, item, message, step) => ({ check, item, message, step });
+
+export function checkPlan(h) {
+  const out = [];
+  const need = { Requirements: 'scope', 'Baseline and impact': 'baseline', 'Test plan': 'test-plan' };
+  for (const [name, step] of Object.entries(need)) {
+    if (!h.sections[name]?.length) out.push(refusal('plan', name, `missing section ${name}`, step));
+  }
+  for (const raw of (h.sections.Requirements ?? []).filter(l => l.startsWith('- ['))) {
+    if (!parseRequirement(raw)) {
+      out.push(refusal('plan', raw, `requirement not in a known form ([ ], [x] ... (evidence: ...), [~] ... (dropped: ...)): ${raw}`, 'scope'));
+    }
+  }
+  const plan = h.sections['Test plan'];
+  if (plan?.length) {
+    for (const raw of plan.filter(l => !TEST_PLAN_RE.test(l))) {
+      out.push(refusal('plan', raw, `test plan line needs "risk:", "no risk:" or "regression:", then " — " and a reason: ${raw}`, 'test-plan'));
+    }
+    const regressions = plan.filter(l => l.match(TEST_PLAN_RE)?.[1] === 'regression');
+    if (regressions.length !== 1) {
+      out.push(refusal('plan', 'regression', `test plan needs exactly one "- regression: <path> — <what it asserts>" line (has ${regressions.length})`, 'regression'));
+    }
+  }
+  return out;
+}
+
+export function parseArgs(argv) {
+  const opts = { root: 'C:\\repos\\ticket-work', bases: {}, noLedger: false, positional: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    const value = () => {
+      if (i + 1 >= argv.length) throw new ExitError(2, `${a} needs a value`);
+      return argv[++i];
+    };
+    if (a === '--root') opts.root = value();
+    else if (a === '--base') {
+      const spec = value();
+      const eq = spec.indexOf('=');
+      if (eq < 1) throw new ExitError(2, `--base takes <repoDir>=<ref> (got '${spec}')`);
+      opts.bases[spec.slice(0, eq)] = spec.slice(eq + 1);
+    } else if (a === '--no-ledger') opts.noLedger = true;
+    else if (a.startsWith('--')) throw new ExitError(2, `unknown flag ${a}`);
+    else opts.positional.push(a);
+  }
+  return opts;
+}
+
+export function readHandover(ticketDir) {
+  const file = join(ticketDir, 'HANDOVER.md');
+  if (!existsSync(file)) throw new ExitError(2, `${ticketDir}: no HANDOVER.md`);
+  const h = parseHandover(readFileSync(file, 'utf8'));
+  return { ...h, key: h.key ?? basename(ticketDir).match(/^[A-Za-z][A-Za-z0-9]+-\d+/)?.[0]?.toUpperCase() ?? null };
+}
+
+function report(refusals) {
+  for (const r of refusals) console.log(`REFUSED ${r.check}: ${r.message}`);
+  console.log(refusals.length ? `${refusals.length} refusal(s): fix each at its cause.` : 'OK');
+}
+
+const COMMANDS = {
+  plan(opts, [ticketDir]) {
+    if (!ticketDir) throw new ExitError(2, 'usage: close-check.mjs plan <ticketDir>');
+    const refusals = checkPlan(readHandover(ticketDir));
+    report(refusals);
+    return { refusals };
+  },
+};
+
+export function main(argv) {
+  let summary, code = 0;
+  try {
+    const opts = parseArgs(argv);
+    const [cmd, ...rest] = opts.positional;
+    if (!COMMANDS[cmd]) throw new ExitError(2, `usage: close-check.mjs <${Object.keys(COMMANDS).join('|')}> <ticketDir> ...`);
+    const { refusals, ...more } = COMMANDS[cmd](opts, rest);
+    code = refusals.length ? 1 : 0;
+    summary = { ok: code === 0, refusals: refusals.length, ...more };
+  } catch (e) {
+    if (!(e instanceof ExitError)) throw e;
+    code = e.code;
+    console.error(`error: ${e.message}`);
+    summary = { ok: false, code, error: e.message };
+  }
+  console.log(JSON.stringify(summary));
+  return code;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exitCode = main(process.argv.slice(2));
+}

@@ -1,0 +1,113 @@
+import { test, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { checkPlan, isCheckable, parseHandover } from '../close-check.mjs';
+
+const SCRIPT = fileURLToPath(new URL('../close-check.mjs', import.meta.url));
+
+let tmp, root;
+
+beforeEach(() => {
+  tmp = mkdtempSync(join(tmpdir(), 'close-check-'));
+  root = join(tmp, 'ticket-work');
+  mkdirSync(root);
+});
+
+afterEach(() => rmSync(tmp, { recursive: true, force: true }));
+
+const SECTIONS = {
+  goal: ['- SYM-1, repo symmetryclassic'],
+  requirements: ['- [ ] a'],
+  baseline: ['- today the planner sends every reader'],
+  testPlan: ['- risk: a — the behaviour the ticket fixes', '- no risk: label — visible at once',
+    '- regression: Source\\Symmetry.TAS\\a.json — asserts a'],
+  changed: ['- nothing yet'],
+  left: ['- build it'],
+  regression: ['Source\\Symmetry.TAS\\a.json | a | not run: not built yet'],
+  tools: ['- none'],
+};
+
+function fullHandover(over = {}) {
+  const s = { ...SECTIONS, ...over };
+  return ['ticket-quest: abc1234', '# SYM-1 — title',
+    '## Goal and repos', ...s.goal, '## Requirements', ...s.requirements,
+    '## Baseline and impact', ...s.baseline, '## Test plan', ...s.testPlan,
+    '## Changed and verified', ...s.changed, '## Left and next step', ...s.left,
+    '## Regression tests', ...s.regression, '## Tools', ...s.tools].join('\n');
+}
+
+function ticketDir(name, handover) {
+  const dir = join(root, name);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'HANDOVER.md'), handover);
+  return dir;
+}
+
+function cli(...args) {
+  const r = spawnSync(process.execPath, [SCRIPT, ...args, '--root', root], { encoding: 'utf8' });
+  return { code: r.status, out: r.stdout, err: r.stderr, summary: JSON.parse(r.stdout.trim().split('\n').at(-1)) };
+}
+
+test('parseHandover reads key, sections and the three requirement forms', () => {
+  const h = parseHandover(['ticket-quest: abc1234', '# SYM-10776 — x', '## Requirements',
+    '- [x] Skip current readers (evidence: PlanTests.SkipsCurrent 4 of 4)', '- [~] Rig check (dropped: needs ESG-2800)',
+    '- [ ] Toast names readers'].join('\n'));
+  assert.equal(h.key, 'SYM-10776');
+  assert.deepEqual(h.requirements.map(r => r.state), ['x', '~', ' ']);
+  assert.equal(h.requirements[0].text, 'Skip current readers');
+  assert.equal(h.requirements[0].evidence, 'PlanTests.SkipsCurrent 4 of 4');
+  assert.equal(h.requirements[1].dropped, 'needs ESG-2800');
+});
+
+test('parseHandover keys a section by its heading before any parenthesis', () => {
+  const h = parseHandover('# SYM-1\n## Requirements (from the ticket)\n- [ ] a');
+  assert.deepEqual(h.sections.Requirements, ['- [ ] a']);
+});
+
+test('isCheckable', () => {
+  for (const s of ['`dotnet test`', 'Planner.cs:42', 'run 20261127-183625-28116', '14 of 14', '82/82 passed', '3 passed', 'b46fe78751']) {
+    assert.ok(isCheckable(s), s);
+  }
+  for (const s of ['done', 'verified by hand', 'looks fine', '']) assert.ok(!isCheckable(s), s);
+});
+
+test('checkPlan refuses a pre-phase-1 handover by name, without throwing', () => {
+  const r = checkPlan(parseHandover('# SYM-1\n## Open items, baseline, impact\n- something'));
+  assert.ok(r.some(x => x.message.includes('missing section Requirements')));
+  assert.ok(r.some(x => x.message.includes('missing section Test plan')));
+});
+
+test('checkPlan refuses a test-plan line without a reason and a missing regression line', () => {
+  const r = checkPlan(parseHandover(fullHandover({ testPlan: ['- risk: rounding'] })));
+  assert.ok(r.some(x => x.check === 'plan' && x.item === '- risk: rounding'));
+  assert.ok(r.some(x => x.step === 'regression'));
+});
+
+test('checkPlan refuses a requirement line in no known form', () => {
+  const r = checkPlan(parseHandover(fullHandover({ requirements: ['- [x] a, done'] })));
+  assert.ok(r.some(x => x.item === '- [x] a, done'));
+});
+
+test('checkPlan passes a complete plan', () => {
+  assert.deepEqual(checkPlan(parseHandover(fullHandover())), []);
+});
+
+test('plan CLI exits 1 listing each refusal, 0 when complete', () => {
+  const bad = cli('plan', ticketDir('SYM-1', fullHandover({ testPlan: ['- risk: rounding'] })));
+  assert.equal(bad.code, 1);
+  assert.equal(bad.summary.refusals, 2);
+  assert.match(bad.out, /risk: rounding/);
+  const good = cli('plan', ticketDir('SYM-2', fullHandover()));
+  assert.equal(good.code, 0, good.out);
+  assert.equal(good.summary.refusals, 0);
+});
+
+test('plan CLI exits 2 when there is no HANDOVER.md', () => {
+  const dir = join(root, 'SYM-3');
+  mkdirSync(dir);
+  assert.equal(cli('plan', dir).code, 2);
+});
