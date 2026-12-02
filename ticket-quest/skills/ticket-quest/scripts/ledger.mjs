@@ -5,6 +5,7 @@
 //
 //   node ledger.mjs version
 //   node ledger.mjs add <row.json>                       a row, or an array of rows
+//   node ledger.mjs import-review <ticketDir> --source <s> [--file review-findings.json]
 //   [--root C:\repos\ticket-work]                         the ledger is <root>\_ledger\
 //
 // Exit codes: 0 ok; 1 bad arguments or an invalid row (stderr names the field); 2 I/O failure.
@@ -99,6 +100,47 @@ export function appendRows(root, rows) {
   return rows.length;
 }
 
+const STATE_TO_OUTCOME = { fixed: 'fixed', dismissed: 'dismissed', declined: 'dismissed', open: 'open' };
+
+// A finding id (f1) restarts every review, so the review's time is part of the ref.
+export function rowsFromReview(review, source, skillCommit, extra = {}) {
+  return (review.findings ?? []).map(f => ({
+    v: 1,
+    ts: new Date().toISOString(),
+    ticket: review.ticketKey,
+    skillCommit,
+    source,
+    ref: `${review.reviewedAt}#${f.id}`,
+    severity: f.severity ?? '',
+    category: f.reviewers?.[0] ?? 'unknown',
+    path: f.path ?? '',
+    summary: (f.text ?? '').split('\n')[0].replace(/^\*\*Issue:\*\*\s*/, '').trim().slice(0, 200),
+    outcome: STATE_TO_OUTCOME[f.state] ?? 'open',
+    reason: f.resolution ?? '',
+    step: f.step ?? 'unknown',
+    stepWhy: f.stepWhy ?? '',
+    ...extra,
+  }));
+}
+
+// Only rows whose key is new, or whose outcome or step moved, so a re-import adds nothing.
+export function changedRows(root, rows) {
+  const latest = new Map(latestByKey(readRows(missesFile(root)).rows).map(r => [rowKey(r), r]));
+  return rows.filter(r => {
+    const prev = latest.get(rowKey(r));
+    return !prev || prev.outcome !== r.outcome || prev.step !== r.step;
+  });
+}
+
+function importFile(root, file, source, skillCommitOf, extra) {
+  const review = readJson(file);
+  if (!TICKET_RE.test(review.ticketKey ?? '')) throw new ExitError(1, `${file}: ticketKey '${review.ticketKey}' is not a key like SYM-1234`);
+  const rows = rowsFromReview(review, source, skillCommitOf(review), extra);
+  const changed = changedRows(root, rows);
+  appendRows(root, changed);
+  return { imported: changed.length, unchanged: rows.length - changed.length };
+}
+
 function readJson(file) {
   try { return JSON.parse(readFileSync(file, 'utf8')); } catch (e) {
     throw new ExitError(existsSync(file) ? 1 : 2, `cannot read ${file}: ${e.message}`);
@@ -115,7 +157,7 @@ function complete(root, row) {
 }
 
 export function parseArgs(argv) {
-  const opts = { root: 'C:\\repos\\ticket-work', positional: [] };
+  const opts = { root: 'C:\\repos\\ticket-work', source: null, file: 'review-findings.json', positional: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => {
@@ -123,6 +165,8 @@ export function parseArgs(argv) {
       return argv[++i];
     };
     if (a === '--root') opts.root = value();
+    else if (a === '--source') opts.source = value();
+    else if (a === '--file') opts.file = value();
     else if (a.startsWith('--')) throw new ExitError(1, `unknown flag ${a}`);
     else opts.positional.push(a);
   }
@@ -138,6 +182,12 @@ const COMMANDS = {
     const content = readJson(file);
     const rows = (Array.isArray(content) ? content : [content]).map(r => complete(opts.root, r));
     return { added: appendRows(opts.root, rows) };
+  },
+  'import-review'(opts, [ticketDir]) {
+    if (!ticketDir || !opts.source) throw new ExitError(1, 'usage: ledger.mjs import-review <ticketDir> --source <source> [--file <name>]');
+    if (!SOURCES.includes(opts.source)) throw new ExitError(1, `source: '${opts.source}' is not one of ${SOURCES.join(', ')}`);
+    const skillCommitOf = (review) => handoverVersion(opts.root, review.ticketKey) ?? skillVersion();
+    return importFile(opts.root, join(ticketDir, opts.file), opts.source, skillCommitOf, {});
   },
 };
 

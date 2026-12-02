@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { latestByKey, readRows, validateRow } from '../ledger.mjs';
+import { latestByKey, readRows, rowsFromReview, validateRow } from '../ledger.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../ledger.mjs', import.meta.url));
 
@@ -29,6 +29,17 @@ function cli(...args) {
 }
 
 const lastLine = (r) => r.out.trim().split('\n').at(-1);
+
+const finding = (over = {}) => ({
+  n: 1, id: 'f1', repo: 'symmetryclassic', path: 'a.cs', line: 3, severity: 'Medium', status: 'change',
+  reviewers: ['correctness', 'tests-design'], text: '**Issue:** the thing breaks.  \n**Fix:** do it.', state: 'open', ...over,
+});
+const review = (reviewedAt, findings, ticketKey = 'SYM-1') => ({ ticketKey, reviewedAt, repos: [], findings });
+
+function writeReview(dir, findings, name = 'review-findings.json', reviewedAt = '2026-10-01T00:00:00Z') {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, name), JSON.stringify(review(reviewedAt, findings)));
+}
 
 beforeEach(() => {
   tmp = mkdtempSync(join(tmpdir(), 'ledger-'));
@@ -90,4 +101,57 @@ test('version prints a JSON summary', () => {
   const r = cli('version');
   assert.equal(r.code, 0, r.err);
   assert.ok('skillCommit' in JSON.parse(lastLine(r)));
+});
+
+test('rowsFromReview keeps the same id in two rounds as two refs', () => {
+  const [a] = rowsFromReview(review('2026-10-01T00:00:00Z', [finding()]), 'user-review', null);
+  const [b] = rowsFromReview(review('2026-10-02T00:00:00Z', [finding()]), 'user-review', null);
+  assert.notEqual(a.ref, b.ref);
+});
+
+test('rowsFromReview maps a finding to a row', () => {
+  const [r] = rowsFromReview(review('2026-10-01T00:00:00Z', [finding({ state: 'fixed', resolution: 'done in a.cs:3' })]), 'judge-r1', 'c1');
+  assert.equal(r.ticket, 'SYM-1');
+  assert.equal(r.ref, '2026-10-01T00:00:00Z#f1');
+  assert.equal(r.category, 'correctness');
+  assert.equal(r.summary, 'the thing breaks.');
+  assert.equal(r.outcome, 'fixed');
+  assert.equal(r.reason, 'done in a.cs:3');
+  assert.equal(r.step, 'unknown');
+  assert.equal(r.skillCommit, 'c1');
+  assert.deepEqual(validateRow(r), []);
+});
+
+test('rowsFromReview maps declined, Low/nit and no reviewers', () => {
+  const [r] = rowsFromReview(review('t', [finding({ state: 'declined', severity: 'Low/nit', reviewers: undefined })]), 'user-review', null);
+  assert.equal(r.outcome, 'dismissed');
+  assert.equal(r.severity, 'Low/nit');
+  assert.equal(r.category, 'unknown');
+});
+
+test('rowsFromReview takes step and stepWhy from the finding', () => {
+  const [r] = rowsFromReview(review('t', [finding({ step: 'test-plan', stepWhy: 'wiring untested' })]), 'judge-r1', null);
+  assert.equal(r.step, 'test-plan');
+  assert.equal(r.stepWhy, 'wiring untested');
+});
+
+test('import-review twice adds nothing; after a fix it adds one row that wins', () => {
+  const dir = join(root, 'SYM-1');
+  writeReview(dir, [finding({ state: 'open' })]);
+  assert.equal(JSON.parse(lastLine(cli('import-review', dir, '--source', 'judge-r1'))).imported, 1);
+  assert.equal(JSON.parse(lastLine(cli('import-review', dir, '--source', 'judge-r1'))).imported, 0);
+  writeReview(dir, [finding({ state: 'fixed' })]);
+  assert.equal(JSON.parse(lastLine(cli('import-review', dir, '--source', 'judge-r1'))).imported, 1);
+  const latest = latestByKey(readRows(ledgerFile).rows);
+  assert.equal(latest.length, 1);
+  assert.equal(latest[0].outcome, 'fixed');
+});
+
+test('import-review reads --file and needs --source', () => {
+  const dir = join(root, 'SYM-1');
+  writeReview(dir, [finding()], 'review-findings.prev.json');
+  assert.equal(cli('import-review', dir).code, 1);
+  const r = cli('import-review', dir, '--source', 'user-review', '--file', 'review-findings.prev.json');
+  assert.equal(r.code, 0, r.err);
+  assert.equal(readRows(ledgerFile).rows.length, 1);
 });
