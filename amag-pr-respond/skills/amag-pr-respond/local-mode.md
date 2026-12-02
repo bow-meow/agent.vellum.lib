@@ -114,6 +114,13 @@ fix → `fixed`; push-back → `dismissed`; clarify → stays `open` unless the 
 A fix the user undid at the pause loses its `fix` record too. Add the don't-flag lines the user
 accepted. Nothing else is written, and the code edits stay uncommitted.
 
+Then record the handled findings in ticket-quest's miss ledger, so the skill that built the ticket
+learns what it let through. `TQ` = ticket-quest's installed skill directory, as SKILL.md step 6
+finds it. On each handled finding also set `step` and `stepWhy`, by the step table in
+`$TQ/references/ledger.md` (`unknown` when no step clearly owned it), then run
+`node $TQ/scripts/ledger.mjs import-review <ticketDir> --source user-review`. ticket-quest not
+installed → say so in the summary and go on.
+
 ### L9. Summary
 
 Fixed / dismissed / still-open counts, files changed per repo (uncommitted), verification gaps, the

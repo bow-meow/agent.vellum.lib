@@ -317,6 +317,7 @@ Per verdict:
   (`repositories/<ws>/<slug>/commit/<hash>/statuses`) once CI has had a moment to report; a red or
   in-progress build goes in the summary. Fixing a broken pipeline is a separate task, not a silent
   extension of this one.
+- Ticket-quest branch: ledger rows per `$TQ/references/ledger.md`.
 
 ### 10. Terminal summary
 
