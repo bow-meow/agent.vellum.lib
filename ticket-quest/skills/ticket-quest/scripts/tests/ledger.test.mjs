@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { commitAt, latestByKey, readRows, rowsFromReview, validateRow } from '../ledger.mjs';
+import { buildReport, commitAt, latestByKey, readRows, rowsFromReview, validateRow } from '../ledger.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../ledger.mjs', import.meta.url));
 
@@ -194,4 +194,62 @@ test('backfill with no ticket-quest history exits 1', () => {
   const empty = join(tmp, 'empty');
   execFileSync('git', ['init', '--quiet', empty]);
   assert.equal(cli('backfill', '--history', empty).code, 1);
+});
+
+const pick = (o, ...keys) => Object.fromEntries(keys.map(k => [k, o[k]]));
+
+test('misses and noise are split by source group', () => {
+  const r = buildReport([row({ source: 'user-review' }), row({ ref: 'b', source: 'judge-r1' }), row({ ref: 'c', outcome: 'dismissed' })], [], {});
+  assert.deepEqual(pick(r.perTicket[0], 'escaped', 'caught', 'noise'), { escaped: 1, caught: 1, noise: 1 });
+});
+
+test('the latest row per key decides the outcome', () => {
+  const r = buildReport([row({ outcome: 'fixed' }), row({ outcome: 'dismissed' })], [], {});
+  assert.deepEqual(pick(r.perTicket[0], 'caught', 'noise'), { caught: 0, noise: 1 });
+});
+
+test('a class is due at 3 misses across 2 tickets, never for unknown step', () => {
+  const rows = [row({ ticket: 'SYM-1', ref: 'a' }), row({ ticket: 'SYM-1', ref: 'b' }), row({ ticket: 'SYM-2', ref: 'c' }),
+                row({ ticket: 'SYM-3', ref: 'd', step: 'unknown' }), row({ ticket: 'SYM-4', ref: 'e', step: 'unknown' }), row({ ticket: 'SYM-4', ref: 'f', step: 'unknown' })];
+  assert.deepEqual(buildReport(rows, [], {}).due.map(d => d.step), ['verify']);
+});
+
+test('3 misses on one ticket are not due', () => {
+  const rows = [row({ ref: 'a' }), row({ ref: 'b' }), row({ ref: 'c' })];
+  assert.deepEqual(buildReport(rows, [], {}).due, []);
+});
+
+test('an action resets its class and reports rates before and after', () => {
+  const action = { id: 'a1', ts: '2026-11-15T00:00:00Z', step: 'verify', category: 'correctness', kind: 'scenario' };
+  const early = { ts: '2026-11-01T00:00:00Z' }, late = { ts: '2026-11-20T00:00:00Z' };
+  const rows = [row({ ticket: 'SYM-1', ref: 'a', ...early }), row({ ticket: 'SYM-1', ref: 'b', ...early }),
+                row({ ticket: 'SYM-2', ref: 'c', ...early }), row({ ticket: 'SYM-3', ref: 'd', ...late })];
+  const r = buildReport(rows, [action], {});
+  assert.equal(r.due.length, 0);
+  assert.equal(r.actions[0].ratePerTicketBefore, 1.5);
+  assert.equal(r.actions[0].ratePerTicketAfter, 1);
+});
+
+test('bySkillCommit gives escaped and caught misses per ticket', () => {
+  const rows = [row({ ticket: 'SYM-1', source: 'user-review', skillCommit: 'c1' }), row({ ticket: 'SYM-2', ref: 'b', source: 'user-review', skillCommit: 'c1' }),
+                row({ ticket: 'SYM-2', ref: 'c', skillCommit: 'c1' })];
+  assert.deepEqual(buildReport(rows, [], {}).bySkillCommit, [{ skillCommit: 'c1', tickets: 2, escapedPerTicket: 1, caughtPerTicket: 0.5 }]);
+});
+
+test('--ticket narrows perTicket only', () => {
+  const r = buildReport([row({ ticket: 'SYM-1' }), row({ ticket: 'SYM-2', ref: 'b' })], [], { ticket: 'SYM-2' });
+  assert.deepEqual(r.perTicket.map(t => t.ticket), ['SYM-2']);
+  assert.equal(r.byClass[0].misses, 2);
+});
+
+test('action add numbers actions; settle: the last verdict per id wins', () => {
+  const a = { step: 'verify', category: 'correctness', kind: 'scenario', commit: 'c9', note: 'n' };
+  assert.equal(JSON.parse(lastLine(cli('action', 'add', rowFile(a)))).id, 'a1');
+  assert.equal(JSON.parse(lastLine(cli('action', 'add', rowFile(a)))).id, 'a2');
+  assert.equal(cli('action', 'settle', 'a1', 'no-effect', 'flat').code, 0);
+  assert.equal(cli('action', 'settle', 'a1', 'worked', 'halved').code, 0);
+  assert.equal(cli('action', 'settle', 'a1', 'great', 'x').code, 1);
+  assert.equal(cli('action', 'add', rowFile({ ...a, kind: 'poster' })).code, 1);
+  const r = JSON.parse(lastLine(cli('report', '--json')));
+  assert.equal(r.actions.find(x => x.id === 'a1').verdict, 'worked');
 });
