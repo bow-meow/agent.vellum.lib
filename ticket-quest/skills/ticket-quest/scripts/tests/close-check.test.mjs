@@ -6,7 +6,7 @@ import { latestByKey, readRows } from '../ledger.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { changedLines, checkFindings, checkLeftovers, checkPlan, checkRegression, checkRequirements, checkTestClaims, isCheckable, parseHandover } from '../close-check.mjs';
+import { changedLines, checkFindings, checkLeftovers, checkPlan, checkProperties, checkRegression, checkRequirements, checkTestClaims, isCheckable, parseHandover } from '../close-check.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../close-check.mjs', import.meta.url));
 
@@ -86,6 +86,37 @@ test('checkPlan refuses a test-plan line without a reason and a missing regressi
   const r = checkPlan(parseHandover(fullHandover({ testPlan: ['- risk: rounding'] })));
   assert.ok(r.some(x => x.check === 'plan' && x.item === '- risk: rounding'));
   assert.ok(r.some(x => x.step === 'regression'));
+});
+
+const STATE = '- state: upgrade: Idle → Queued (Start) → Downloading → Applying → Done | Failed (Apply, timeout job)';
+const PROPERTY = '- property (invariant, bounded): a reader\'s upgradeState always matches its latest report, also after a reload — UpgradeReloadTests via OnReload; proof: proofs\\state-matches-report.txt';
+
+test('checkPlan accepts state and property lines, and a state line with no properties yet', () => {
+  assert.deepEqual(checkPlan(parseHandover(fullHandover({ testPlan: [...SECTIONS.testPlan, STATE, PROPERTY] }))), []);
+  assert.deepEqual(checkPlan(parseHandover(fullHandover({ testPlan: [...SECTIONS.testPlan, STATE] }))), []);
+});
+
+test('checkPlan refuses a property with an unknown kind or level, or no proof', () => {
+  const bad = ['- property (vibe, sampled): x can be false — T; proof: proofs\\x.txt',
+    '- property (invariant, mostly): x can be false — T; proof: proofs\\x.txt',
+    '- property (invariant, bounded): x can be false — T'];
+  const r = checkPlan(parseHandover(fullHandover({ testPlan: [...SECTIONS.testPlan, ...bad] })));
+  for (const line of bad) assert.ok(r.some(x => x.check === 'plan' && x.item === line), line);
+});
+
+test('checkProperties refuses a missing, empty or outside proof, and passes one that holds output', () => {
+  const dir = join(root, 'SYM-1');
+  mkdirSync(join(dir, 'proofs'), { recursive: true });
+  const h = (proof) => parseHandover(fullHandover({ testPlan: [...SECTIONS.testPlan,
+    `- property (liveness, sampled): an Applying reader reaches Done or Failed — T; proof: ${proof}`] }));
+  assert.equal(checkProperties(h('proofs\\none.txt'), dir)[0].check, 'property');
+  writeFileSync(join(dir, 'proofs', 'empty.txt'), '');
+  assert.equal(checkProperties(h('proofs\\empty.txt'), dir).length, 1);
+  writeFileSync(join(tmp, 'outside.txt'), 'FAIL');
+  assert.equal(checkProperties(h('..\\..\\outside.txt'), dir).length, 1);
+  writeFileSync(join(dir, 'proofs', 'ok.txt'), 'FAIL UpgradeReloadTests: planted defect: OnReload resets state');
+  assert.deepEqual(checkProperties(h('proofs\\ok.txt'), dir), []);
+  assert.deepEqual(checkProperties(parseHandover(fullHandover()), dir), []);
 });
 
 test('checkPlan refuses a requirement line in no known form', () => {

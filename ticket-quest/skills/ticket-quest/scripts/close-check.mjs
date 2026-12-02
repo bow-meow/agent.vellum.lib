@@ -11,7 +11,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { appendRows, changedRows, latestByKey, ledgerDir, readRows, skillVersion, versionIn } from './ledger.mjs';
 
@@ -26,6 +26,8 @@ export class ExitError extends Error {
 
 const REQ_RE = /^- \[(x|~| )\] (.*)$/;
 const TEST_PLAN_RE = /^- (risk|no risk|regression): (.+?) — (.+)$/;
+const STATE_RE = /^- state: .+$/;
+const PROPERTY_RE = /^- property \((invariant|precondition|postcondition|liveness), (exhaustive|bounded|sampled)\): (.+?) — (.+); proof: (\S+)$/;
 const CHECKABLE = [
   /`[^`]+`/,
   /\S+\.[A-Za-z]{1,6}:\d+/,
@@ -83,8 +85,8 @@ export function checkPlan(h) {
   }
   const plan = h.sections['Test plan'];
   if (plan?.length) {
-    for (const raw of plan.filter(l => !TEST_PLAN_RE.test(l))) {
-      out.push(refusal('plan', raw, `test plan line needs "risk:", "no risk:" or "regression:", then " — " and a reason: ${raw}`, 'test-plan'));
+    for (const raw of plan.filter(l => !TEST_PLAN_RE.test(l) && !STATE_RE.test(l) && !PROPERTY_RE.test(l))) {
+      out.push(refusal('plan', raw, `test plan line needs "risk:", "no risk:", "regression:", "state:" or "property (<kind>, <level>):" in its form (references/close-check.md): ${raw}`, 'test-plan'));
     }
     const regressions = plan.filter(l => l.match(TEST_PLAN_RE)?.[1] === 'regression');
     if (regressions.length !== 1) {
@@ -100,6 +102,21 @@ const isZeroCount = (s) => {
   const m = (s ?? '').match(COUNT_RE);
   return !!m && Number(m[1] ?? m[2]) === 0;
 };
+
+export function checkProperties(h, ticketDir) {
+  const out = [];
+  const proofs = resolve(ticketDir, 'proofs');
+  for (const raw of h.sections['Test plan'] ?? []) {
+    const m = raw.match(PROPERTY_RE);
+    if (!m) continue;
+    const file = resolve(ticketDir, m[5].replace(/\\/g, '/'));
+    const inside = file.startsWith(proofs + sep);
+    if (!inside || !existsSync(file) || !readFileSync(file, 'utf8').trim()) {
+      out.push(refusal('property', raw, `property has no saved proof under ${proofs}: ${m[5]}`, 'verify'));
+    }
+  }
+  return out;
+}
 
 export function checkRequirements(h) {
   return h.requirements.flatMap(r => {
@@ -321,7 +338,7 @@ const COMMANDS = {
     const round1 = readOptional(join(ticketDir, 'review-findings.prev.json'), JSON.parse);
     const decisions = readOptional(join(ticketDir, 'DECISIONS.md'), s => s) ?? '';
     const worktrees = checkWorktrees(ticketDir, opts);
-    const refusals = [...checkPlan(h), ...checkRequirements(h), ...checkTestClaims(h), ...checkRegression(h),
+    const refusals = [...checkPlan(h), ...checkRequirements(h), ...checkTestClaims(h), ...checkRegression(h), ...checkProperties(h, ticketDir),
       ...checkFindings(round1, decisions, 'prev:'), ...checkFindings(review, decisions), ...worktrees.refusals];
     report(refusals);
     if (!review) console.log('NOTE: no review-findings.json in the ticket dir, so no findings were checked.');

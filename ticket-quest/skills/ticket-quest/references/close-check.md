@@ -35,7 +35,9 @@ these headings in order: `Goal and repos` · `Requirements` · `Baseline and imp
   Evidence names something checkable: a `` `command` ``, a `file.ext:line`, a run id, a count
   (`N of M`, `N/M`, `N passed`) or a commit.
 - **Test plan**: `- risk: <behaviour> — <reason>`, `- no risk: <behaviour> — <reason>`, and exactly
-  one `- regression: <path> — <what it asserts>`.
+  one `- regression: <path> — <what it asserts>`. A state machine adds
+  `- state: <machine>: <states and transitions>` and its [properties](properties.md):
+  `- property (<invariant|precondition|postcondition|liveness>, <exhaustive|bounded|sampled>): <sentence> — <test>; proof: proofs\<name>.txt`.
 - **Changed and verified**: one test claim per line; a line saying tests passed carries its count
   (`N of M`, `N/M`, `N passed`) or the run's id, and the count is not zero.
 - **Regression tests**: `path | covers | command line` rows, each with its passing and proof run
@@ -52,6 +54,7 @@ these headings in order: `Goal and repos` · `Requirements` · `Baseline and imp
 | requirement | `[ ]`; `[x]` without checkable evidence; `[~]` without a reason |
 | test-count | a test pass with no count or run id, or over zero tests |
 | regression | a row with no run id, no non-zero count and no `not run: <why>` |
+| property | a property whose proof file is missing, empty, or not under the ticket's `proofs\` |
 | finding | in `review-findings.json` and round 1's `review-findings.prev.json` (items `prev:<id>`): `open`; `waived` without naming `waivers.json`; a resolution naming nothing checkable (a `fixed` finding with a recorded fix passes); `deferred` without its cost, or of a blocker (`blocking` or `High`); a user decision (`User decision`, `User:`, `Dismissed by the user`) with no `DECISIONS.md` row holding the finding's id and the user's quoted words. No file: nothing checked, and the output says so |
 | leftover | in each worktree's diff against its base, committed, uncommitted or untracked: a rule in [leftovers.json](leftovers.json) (a justfile, a repro or seed script, a dev-pack version, a debug marker) |
 
