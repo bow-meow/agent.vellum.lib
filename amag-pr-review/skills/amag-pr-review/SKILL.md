@@ -5,7 +5,7 @@ description: >-
   worktree under C:\repos\ticket-work. Triggers — "review pr", a pasted bitbucket.org pull-requests
   link, "review SYM-1234", "review my changes for ESG-…", "just show me". SKIP for replying to
   reviewer comments on your own PR (amag-pr-respond).
-argument-hint: "<pr-url | TICKET-KEY | worktree-path> [--dry-run] [--level low|medium|high] [--context <lines>]"
+argument-hint: "<pr-url | TICKET-KEY | worktree-path> [--dry-run] [--level low|medium|high] [--context <lines>] [--loop] [--since <repo>=<sha>]..."
 ---
 
 # PR review
@@ -102,9 +102,12 @@ gone: full re-review". `bestEffort` → say the previous findings were rebuilt f
 ## 3. Local mode: prepare
 
 ```bash
-node $S/scripts/prepare.mjs local "<arg>" [--base <repo>=<branch>]... [--level <l>] [--context <n>]   # → {w, level, repos, asks, notes, suspicious}
+node $S/scripts/prepare.mjs local "<arg>" [--base <repo>=<branch>]... [--level <l>] [--context <n>] [--loop] [--since <repo>=<sha>]...   # → {w, level, repos, asks, notes, suspicious}
 . <w>/env.sh
 ```
+
+`--loop` and `--since` come from ticket-quest's judge loop: `--loop` means the caller triages (step 7)
+and repairs stay proposals (step 9); `--since` reviews only what changed after that repo's snapshot.
 
 Show each repo's chosen base (`from`, `runnersUp`) and the notes. An `asks` entry: ask the user for that
 repo's base branch, then rerun with `--base`. `suspicious: true` means the base is probably wrong (far
@@ -133,7 +136,8 @@ any you can't find under `## Attachments not read`, so reviewers know a plan exi
 
 `ticket.md` holds the Jira issue and nothing else. Decisions the user stated this session may follow,
 under `## Decisions the user stated (not from Jira)`, one line each quoting the user (local: plus
-`node $S/scripts/local-findings.mjs decisions $TICKET_DIR/review-findings.prev.json`). Never add your
+`node $S/scripts/local-findings.mjs decisions $TICKET_DIR/review-findings.prev.json` and
+`node $S/scripts/local-findings.mjs waivers C:/repos/ticket-work/_ledger/waivers.json <repo>...`). Never add your
 own design choices or notes on where code lives or why, here or in the summary: reviewers and verify
 drop whatever this file accepts, so an assumption here hides the finding that would question it.
 
@@ -234,7 +238,8 @@ write it as [references/rules.md](references/rules.md) says: rule, fixture, `--t
 The overview describes the change. A reviewer's "checked and not raised" note never went through
 verify, so don't present it as confirmed ("both reviewers confirmed X can't happen").
 
-**Local mode**: run step 9's spend check and `cleanup` now; the output's "Which should I fix?" waits for the user. On
+**Local mode**: run step 9's spend check and `cleanup` now; the output's "Which should I fix?" waits for the user
+(under `--loop` there is no question: the caller triages, so stop after cleanup). On
 an answer, follow step 10.
 
 **PR mode, dry run**: the output ends with "Dry run: would …"; go to step 9.
@@ -252,6 +257,7 @@ level, nothing open is a hold, not an approval: say a medium or high review is n
 **Spend check**, before `cleanup` removes `$W`: read [references/spend.md](references/spend.md) and
 follow it. It compares this run's tokens with logged runs of the same level and size, settles earlier
 repair notes, and when the run was high, makes and commits one repair and leaves a note for the next review.
+Under `--loop`, `spend.mjs commit` refuses: record the repair as a proposal.
 
 ```bash
 node $S/scripts/finish.mjs state $W      # PR mode, not dry run; → {saved} or {skipped, why}
