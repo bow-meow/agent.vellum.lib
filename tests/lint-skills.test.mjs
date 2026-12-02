@@ -90,3 +90,62 @@ test('links inside fenced code blocks are not checked', () => {
   put('alpha/skills/alpha/SKILL.md', skill('alpha', '```\n[example](not/real.md)\n```'));
   assert.deepEqual(lintRepo(root, ['alpha']).failures, []);
 });
+
+test('an orphan does not reach another orphan, nor itself by naming its own path', () => {
+  put('alpha/skills/alpha/SKILL.md', skill('alpha', 'x'));
+  put('alpha/skills/alpha/references/lonely.md', 'Header: references/lonely.md. See [l2](lonely2.md).');
+  put('alpha/skills/alpha/references/lonely2.md', 'leaf');
+  const orphans = lintRepo(root, ['alpha']).failures.filter(f => f.includes('orphan'));
+  assert.equal(orphans.length, 2, orphans.join('\n'));
+});
+
+test('a quoted word equal to a subfolder name does not exempt the folder', () => {
+  put('alpha/skills/alpha/SKILL.md', skill('alpha', 'Keep your `notes` short.'));
+  put('alpha/skills/alpha/references/notes/stale.md', 'x');
+  put('alpha/skills/alpha/references/go/stale.md', 'x');
+  put('alpha/skills/alpha/scripts/run.mjs', "const mode = 'go';");
+  const orphans = lintRepo(root, ['alpha']).failures.filter(f => f.includes('orphan'));
+  assert.equal(orphans.length, 2, orphans.join('\n'));
+});
+
+test('a script named only in a fenced usage block is checked', () => {
+  put('alpha/skills/alpha/SKILL.md', skill('alpha', '```\nnode scripts/missing.mjs\n```'));
+  assert.ok(lintRepo(root, ['alpha']).failures.some(f => f.includes('scripts/missing.mjs')));
+});
+
+test('a script under a $VAR/ prefix is checked in the plugin the variable names', () => {
+  put('alpha/skills/alpha/SKILL.md', skill('alpha', 'Run `node $B/scripts/there.mjs` and `node ${B}/scripts/gone.mjs`.'));
+  put('beta/skills/beta/SKILL.md', skill('beta', 'x'));
+  put('beta/skills/beta/scripts/there.mjs', '');
+  const failures = lintRepo(root, ['alpha', 'beta'], { B: 'beta' }).failures.filter(f => f.includes('scripts/'));
+  assert.deepEqual(failures.map(f => f.includes('gone.mjs')), [true], failures.join('\n'));
+});
+
+test('a malformed percent escape in a link is a failure, not a crash', () => {
+  put('alpha/skills/alpha/SKILL.md', skill('alpha', '[x](references/a%zz.md)'));
+  assert.ok(lintRepo(root, ['alpha']).failures.some(f => f.includes('a%zz.md')));
+});
+
+test('link targets: a #fragment to a missing file fails; %20, <…>, drive paths and indented fences behave', () => {
+  put('alpha/skills/alpha/SKILL.md', skill('alpha',
+    '[a](references/gone.md#part) [b](references/my%20file.md) [c](<x y.md>) [d](C:/x.md)\n\n- item\n\n    ```\n    [e](not/real.md)\n    ```'));
+  put('alpha/skills/alpha/references/my file.md', 'x');
+  const failures = lintRepo(root, ['alpha']).failures;
+  assert.deepEqual(failures, ['alpha/skills/alpha/SKILL.md: link to references/gone.md#part does not resolve']);
+});
+
+test('quoted and folded descriptions are read whole', () => {
+  put('alpha/skills/alpha/SKILL.md', `---\nname: alpha\ndescription: "Use when x. Triggers — y."\n---\nx\n`);
+  put('beta/skills/beta/SKILL.md', `---\nname: beta\ndescription: >-\n  Use when x.\n  Triggers — y.\n---\nx\n`);
+  assert.deepEqual(lintRepo(root, ['alpha', 'beta']).warnings, []);
+});
+
+test('a reference named by a file that is itself reached by name or by folder is not an orphan', () => {
+  put('alpha/skills/alpha/SKILL.md', skill('alpha', 'See `references/severity.md`.'));
+  put('alpha/skills/alpha/references/severity.md', 'Headers are built as in posting.md.');
+  put('alpha/skills/alpha/references/posting.md', 'x');
+  put('alpha/skills/alpha/references/prompts/verify.md', 'Read references/format.md.');
+  put('alpha/skills/alpha/references/format.md', 'x');
+  put('alpha/skills/alpha/scripts/dispatch.mjs', "join(dir, 'references', 'prompts', name)");
+  assert.deepEqual(lintRepo(root, ['alpha']).failures, []);
+});
