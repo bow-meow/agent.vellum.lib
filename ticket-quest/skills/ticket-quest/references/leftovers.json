@@ -1,0 +1,6 @@
+[
+  { "id": "justfile", "kind": "path", "pattern": "(^|/)justfile$", "why": "a helper is a tools\\ .ps1, never a justfile recipe" },
+  { "id": "repro-script", "kind": "path", "pattern": "(^|/)(repro|seed)[^/]*\\.ps1$", "why": "a repro or seed script goes in the ticket's tools\\, not the repo" },
+  { "id": "dev-pack-pin", "kind": "line", "pattern": "99\\.99\\.99-alpha", "why": "a locally packed dev version must not ship" },
+  { "id": "debug-marker", "kind": "line", "pattern": "DEBUG[-_ ]?TEMP|\\bHACK\\b|TODO\\(remove\\)", "why": "temporary or debug code" }
+]

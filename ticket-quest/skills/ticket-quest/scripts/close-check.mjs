@@ -9,9 +9,12 @@
 // Exit codes: 0 pass; 1 refused (each refusal printed); 2 bad arguments or I/O.
 // The last stdout line is always a JSON summary.
 
-import { existsSync, readFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const SKILL_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 export class ExitError extends Error {
   constructor(code, message) {
@@ -143,6 +146,70 @@ export function checkFindings(review, decisions) {
   });
 }
 
+function git(dir, args) {
+  try {
+    return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024 });
+  } catch (e) {
+    throw new ExitError(2, `${dir}: git ${args[0]} failed: ${String(e.stderr || e.message).trim()}`);
+  }
+}
+
+// ticket-quest never commits, so the diff is the working tree against the merge base, plus untracked files.
+export function changedLines(worktree, base) {
+  const mergeBase = git(worktree, ['merge-base', 'HEAD', base]).trim();
+  const paths = new Set(git(worktree, ['diff', '--name-only', mergeBase]).split('\n').filter(Boolean));
+  const added = [];
+  let path = null;
+  for (const raw of git(worktree, ['diff', '--unified=0', '--no-color', mergeBase]).split('\n')) {
+    const line = raw.replace(/\r$/, '');
+    if (line.startsWith('+++ ')) path = line.startsWith('+++ b/') ? line.slice(6) : null;
+    else if (path && line.startsWith('+')) added.push({ path, line: line.slice(1) });
+  }
+  for (const p of git(worktree, ['ls-files', '--others', '--exclude-standard']).split('\n').filter(Boolean)) {
+    paths.add(p);
+    for (const line of readFileSync(join(worktree, p), 'utf8').split(/\r?\n/)) added.push({ path: p, line });
+  }
+  return { paths: [...paths], added };
+}
+
+export function checkLeftovers(changes, rules, waivers, repoName) {
+  const refusals = [], localOnly = [], seen = new Set();
+  const mine = waivers.filter(w => w.repo === repoName);
+  for (const rule of rules) {
+    const re = new RegExp(rule.pattern);
+    const hits = rule.kind === 'path'
+      ? changes.paths.filter(p => re.test(p)).map(p => ({ path: p, text: p }))
+      : changes.added.filter(a => re.test(a.line)).map(a => ({ path: a.path, text: a.line }));
+    for (const hit of hits) {
+      const item = `${rule.id}: ${hit.path}`;
+      if (seen.has(item)) continue;
+      seen.add(item);
+      const waiver = mine.find(w => new RegExp(w.pattern).test(hit.text));
+      if (waiver?.localOnly) localOnly.push(`${repoName}: ${item} (${waiver.reason})`);
+      else if (!waiver) refusals.push(refusal('leftover', item, `${repoName}: ${item} — ${rule.why}`, 'verify'));
+    }
+  }
+  return { refusals, localOnly };
+}
+
+const readJsonList = (file) => readOptional(file, JSON.parse) ?? [];
+
+function checkWorktrees(ticketDir, opts) {
+  const repos = readdirSync(ticketDir, { withFileTypes: true })
+    .filter(d => d.isDirectory() && existsSync(join(ticketDir, d.name, '.git'))).map(d => d.name);
+  const missing = repos.filter(r => !opts.bases[r]);
+  if (missing.length) throw new ExitError(2, `no --base for ${missing.join(', ')}: pass --base <repoDir>=<ref> per worktree`);
+  const rules = readJsonList(join(SKILL_DIR, 'references', 'leftovers.json'));
+  const waivers = readJsonList(join(opts.root, '_ledger', 'waivers.json'));
+  const out = { refusals: [], localOnly: [] };
+  for (const repo of repos) {
+    const r = checkLeftovers(changedLines(join(ticketDir, repo), opts.bases[repo]), rules, waivers, repo);
+    out.refusals.push(...r.refusals);
+    out.localOnly.push(...r.localOnly);
+  }
+  return out;
+}
+
 export function parseArgs(argv) {
   const opts = { root: 'C:\\repos\\ticket-work', bases: {}, noLedger: false, positional: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -195,10 +262,12 @@ const COMMANDS = {
     const h = readHandover(ticketDir);
     const review = readOptional(join(ticketDir, 'review-findings.json'), JSON.parse);
     const decisions = readOptional(join(ticketDir, 'DECISIONS.md'), s => s) ?? '';
+    const worktrees = checkWorktrees(ticketDir, opts);
     const refusals = [...checkPlan(h), ...checkRequirements(h), ...checkTestClaims(h), ...checkRegression(h),
-      ...checkFindings(review, decisions)];
+      ...checkFindings(review, decisions), ...worktrees.refusals];
     report(refusals);
-    return { refusals };
+    for (const l of worktrees.localOnly) console.log(`LOCAL ONLY, never commit: ${l}`);
+    return { refusals, localOnly: worktrees.localOnly };
   },
 };
 

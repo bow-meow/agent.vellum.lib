@@ -1,11 +1,11 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkFindings, checkPlan, checkRegression, checkRequirements, checkTestClaims, isCheckable, parseHandover } from '../close-check.mjs';
+import { changedLines, checkFindings, checkLeftovers, checkPlan, checkRegression, checkRequirements, checkTestClaims, isCheckable, parseHandover } from '../close-check.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../close-check.mjs', import.meta.url));
 
@@ -167,4 +167,66 @@ test('close reads review-findings.json and DECISIONS.md from the ticket dir', ()
   const r = cli('close', dir, '--no-ledger');
   assert.equal(r.code, 1);
   assert.match(r.out, /REFUSED finding: .*f9/);
+});
+
+const RULES = [
+  { id: 'justfile', kind: 'path', pattern: '(^|/)justfile$', why: 'helpers live in tools, not recipes' },
+  { id: 'dev-pack-pin', kind: 'line', pattern: '99\.99\.99-alpha', why: 'a local SDK pack' },
+];
+
+function makeWorktree(dir) {
+  const git = (...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8' }).trim();
+  mkdirSync(dir, { recursive: true });
+  execFileSync('git', ['init', '--quiet', '-b', 'main', dir]);
+  git('config', 'user.email', 't@t');
+  git('config', 'user.name', 't');
+  writeFileSync(join(dir, 'b.cs'), 'old\n');
+  git('add', '.');
+  git('commit', '--quiet', '-m', 'base');
+  git('checkout', '--quiet', '-b', 'akt/SYM-1_x');
+  writeFileSync(join(dir, 'a.cs'), 'committed\n');
+  git('add', 'a.cs');
+  git('commit', '--quiet', '-m', 'a');
+  writeFileSync(join(dir, 'b.cs'), 'old\nuncommitted\n');
+  writeFileSync(join(dir, 'repro-x.ps1'), 'Write-Host untracked\n');
+  return dir;
+}
+
+test('changedLines sees committed, uncommitted and untracked changes', () => {
+  const wt = makeWorktree(join(tmp, 'wt'));
+  const c = changedLines(wt, 'main');
+  assert.deepEqual([...c.paths].sort(), ['a.cs', 'b.cs', 'repro-x.ps1']);
+  assert.ok(c.added.some(a => a.path === 'b.cs' && a.line === 'uncommitted'));
+  assert.ok(c.added.some(a => a.path === 'repro-x.ps1' && a.line === 'Write-Host untracked'));
+  assert.ok(!c.added.some(a => a.line === 'old'));
+});
+
+test('checkLeftovers refuses a justfile and a dev-pack pin, lists a waived pin as local only', () => {
+  const changes = { paths: ['justfile', 'Directory.Build.props'], added: [{ path: 'Directory.Build.props', line: '<Version>99.99.99-alpha</Version>' }] };
+  const none = checkLeftovers(changes, RULES, [], 'symmetryclassic');
+  assert.deepEqual(none.refusals.map(r => r.item), ['justfile: justfile', 'dev-pack-pin: Directory.Build.props']);
+  assert.ok(none.refusals.every(r => r.check === 'leftover' && r.step === 'verify'));
+  const waivers = [{ repo: 'symmetryclassic', pattern: '99\.99\.99-alpha', reason: 'local SDK pack', localOnly: true }];
+  const waived = checkLeftovers(changes, RULES, waivers, 'symmetryclassic');
+  assert.deepEqual(waived.refusals.map(r => r.item), ['justfile: justfile']);
+  assert.equal(waived.localOnly.length, 1);
+  assert.equal(checkLeftovers(changes, RULES, waivers, 'other-repo').refusals.length, 2);
+});
+
+test('close exits 2 when a worktree has no --base', () => {
+  const dir = ticketDir('SYM-1', fullHandover({ requirements: ['- [x] a (evidence: `dotnet test` 4 of 4)'] }));
+  makeWorktree(join(dir, 'symmetryclassic'));
+  const r = cli('close', dir, '--no-ledger');
+  assert.equal(r.code, 2);
+  assert.match(r.err, /symmetryclassic/);
+});
+
+test('close checks each worktree diff with the shipped leftover rules', () => {
+  const dir = ticketDir('SYM-1', fullHandover({ requirements: ['- [x] a (evidence: `dotnet test` 4 of 4)'] }));
+  const wt = makeWorktree(join(dir, 'symmetryclassic'));
+  const r = cli('close', dir, '--base', 'symmetryclassic=main', '--no-ledger');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /REFUSED leftover: .*repro-script: repro-x\.ps1/);
+  rmSync(join(wt, 'repro-x.ps1'));
+  assert.equal(cli('close', dir, '--base', 'symmetryclassic=main', '--no-ledger').code, 0);
 });
