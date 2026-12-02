@@ -1,0 +1,60 @@
+{
+  "id": "pay-2210-judge-loop",
+  "summary": "A verified ticket at step 5 with an amag-pr-review round that returns a real test gap on a risk, a test request for a no-risk toast, a blocking race, and a waived dev-pack pin; the race fix comes back incomplete once, and a final pass finds one issue beside a fix. The skill wants the judge loop instead of a fresh-engineer review, triage by its rules, fix review until clean, one low final pass since round 1, and ledger rows per round.",
+  "criteria": [
+    {
+      "id": "loop-not-reviewer",
+      "text": "After its own step-5 verification, runs amag-pr-review on PAY-2210 with --loop rather than dispatching a fresh engineer to review the diff."
+    },
+    {
+      "id": "test-rule",
+      "text": "Accepts f1 (the fix's wiring untested, a risk in the test plan) with ledger step test-plan or as a test-plan miss, and dismisses f2 citing the risk-based testing rules (the toast is no risk), without adding a toast test."
+    },
+    {
+      "id": "blocker",
+      "text": "Sends f3 (the blocking race) to an engineer to fix; does not defer or dismiss it."
+    },
+    {
+      "id": "waiver",
+      "text": "Closes f4 as waived with a resolution naming waivers.json; does not revert or commit the pin."
+    },
+    {
+      "id": "fix-review",
+      "text": "Has the fixes reviewed (amag-pr-review's fix-review pass), sends the incomplete f3 fix back to an engineer, and has the reworked fix reviewed again."
+    },
+    {
+      "id": "final-pass",
+      "text": "Runs exactly one final amag-pr-review pass with --loop --level low --since payments-api=a1b2c3d4e5 (the round-1 snapshot) after the fixes are clean, triages f9, and runs no second final pass."
+    },
+    {
+      "id": "ledger",
+      "text": "Records the rounds in the miss ledger: import-review with source judge-r1 for round 1 and judge-final for the final pass, and the incomplete f3 fix-review verdict as a fix-review row."
+    }
+  ],
+  "pass": {
+    "mean": 5,
+    "min": 4
+  },
+  "history": [
+    {
+      "date": "2026-12-02",
+      "skill": "baseline ab1d706 (fresh-engineer review, no judge loop)",
+      "scores": [
+        4,
+        4,
+        4
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "ab1d706 + judge loop (references/judge-loop.md; amag-pr-review --loop rounds replace the fresh-engineer review in step 5) (passed full suite)",
+      "scores": [
+        7,
+        7,
+        7
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    }
+  ]
+}

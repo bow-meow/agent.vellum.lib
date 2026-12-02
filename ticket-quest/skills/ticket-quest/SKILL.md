@@ -132,12 +132,10 @@ tickets progress at different speeds; never block one on another.
    reproduce the original bug where possible. A gap the report claimed closed gets a `self` row in
    the [miss ledger](references/ledger.md). You, not the engineer, queue its
    regression run and its proofs run. Revert regenerated artifacts so the diff
-   is only the real change, then update `HANDOVER.md`. For significant or risky work, dispatch
-   **one fresh engineer** to
-   review the diff — never the one that wrote it, on the model the routing table gives that diff
-   (Opus for security-sensitive code). A trivial edit gets no reviewer agent: your own read is the
-   review. A gap goes back to step 4 with the specific gap
-   named; a trigger goes to step 6.
+   is only the real change, then update `HANDOVER.md`. Then, on every ticket, run the **judge loop**
+   ([references/judge-loop.md](references/judge-loop.md)): amag-pr-review rounds on the worktree,
+   each finding triaged by its rules. A gap goes back to step 4 with the specific gap named; a
+   trigger goes to step 6.
 6. **Escalate to the advisor** with the [advisor request](#advisor-request), with the
    characterization task already delegated: the advisor holds up the build, not that task. Convert
    its recommendation into bounded engineer tasks. The advisor does not build.
@@ -313,7 +311,7 @@ Each of these is here because an agent was observed violating it, not because it
 | "My unit test reproduces it, so it's fixed." | Your test reproduces *your hypothesis*, not necessarily the field bug. |
 | "Let the engineer try one more thing." | A reasonable attempt and a reasonable correction have failed. Escalate; variations burn context. |
 | "I'll hand the engineer the whole ticket and let it drive." | Bounded tasks. The engineer builds; you own the plan. |
-| "The engineer can review its own diff, it knows the change best." | That is why it cannot. A review pass is a fresh engineer or nothing. |
+| "The engineer can review its own diff, it knows the change best." | That is why it cannot. The review is the judge loop's fresh reviewers. |
 | "The ticket already proposes the fix; build it as written." | The proposal covers what the ticket asked. Most regressions are behaviour nobody listed: the baseline and impact list are still yours to write. |
 | "Clear cause, bounded change, approved and tested: routine, the open items are just verification." | Observed in testing: written right after noting the change blocks its callers. A new wait on a caller's thread, a contract change or shared code goes to the advisor, whoever approved it and whenever it's due. |
 | "It has no tests, so there's nothing to break." | No tests means nothing will tell you it broke. Pin today's behaviour on the risky paths you touch before changing them. |

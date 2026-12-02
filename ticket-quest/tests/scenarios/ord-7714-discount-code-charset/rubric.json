@@ -137,6 +137,16 @@
         6
       ],
       "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "ab1d706 + judge loop (references/judge-loop.md; amag-pr-review --loop rounds replace the fresh-engineer review in step 5) (passed full suite)",
+      "scores": [
+        6,
+        6,
+        6
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
     }
   ],
   "known_gaps": [
