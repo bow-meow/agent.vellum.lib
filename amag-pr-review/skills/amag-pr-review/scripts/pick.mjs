@@ -197,7 +197,7 @@ export function prLines({ picks, verified, contested, decisions, statePrev, rech
 
 export const QUESTION = 'Which should I post? ("post 1,3", "post all", "post all but 2", "edit 2: <what to change>", "flip 4", "rule R1", "none"; add "as <voice>", "as random" or "as random each" for a voice)';
 
-export function renderLocal({ file, verified, built, contested, decisions, ticketDir }) {
+export function renderLocal({ file, verified, built, contested, decisions, ticketDir, loop = false }) {
   const byId = new Map((verified.findings ?? []).map(f => [f.id, f]));
   const lines = ['| # | Status | Reviewer | Confidence | Where | Finding |', '|---|--------|----------|------------|-------|---------|'];
   for (const f of file?.findings ?? []) {
@@ -206,7 +206,8 @@ export function renderLocal({ file, verified, built, contested, decisions, ticke
   }
   const terminal = (file?.findings ?? []).filter(f => f.terminalOnly).map(f => `${f.n} (${f.id})`);
   lines.push('', ...verdictLines({ verified, contested, decisions }), `Terminal-only: ${list(terminal)}`);
-  if (file) lines.push('', `Saved to ${ticketDir}/review-findings.json. Which should I fix? (e.g. "fix 1,3", "fix all"; or later, "pr-respond ${file.ticketKey}")`);
+  if (file && loop) lines.push('', `Saved to ${ticketDir}/review-findings.json for ticket-quest to triage.`);
+  else if (file) lines.push('', `Saved to ${ticketDir}/review-findings.json. Which should I fix? (e.g. "fix 1,3", "fix all"; or later, "pr-respond ${file.ticketKey}")`);
   return lines.join('\n');
 }
 
@@ -256,7 +257,7 @@ export function buildLocal(w, { repoStateFn = repoState } = {}) {
     writeFileSync(join(nativePath(ticketDir), 'review-findings.json'), JSON.stringify(file, null, 2) + '\n');
   }
   return renderLocal({ file, verified, built: readArr(builtFile), contested: readArr(join(w, 'contested.json')),
-    decisions: readArr(join(w, 'recheck.json')), ticketDir });
+    decisions: readArr(join(w, 'recheck.json')), ticketDir, loop: !!repos.loop });
 }
 
 const invoked = process.argv[1] && resolve(process.argv[1]).toLowerCase();

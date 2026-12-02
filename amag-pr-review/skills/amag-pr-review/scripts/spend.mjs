@@ -221,6 +221,8 @@ const defaultTests = source => {
 // Commits only a repair made on a tree that was clean at report time and has not moved since, touching
 // only this plugin, with its tests passing; a failing repair is rolled back so the tree is clean again.
 export function commit(w, messageFile, { git = defaultGit, tests = defaultTests, rm = p => rmSync(p, { recursive: true, force: true }) } = {}) {
+  // ticket-quest's judge loop runs reviews unattended: a repair there is left as a proposal.
+  if (readJson(join(nativePath(w), 'repos.json'), null)?.loop) throw new Error('loop mode: record the repair as a proposal');
   const spend = readJson(join(nativePath(w), 'spend.json'), null);
   const message = resolve(nativePath(messageFile));
   if (!existsSync(message)) throw new Error(`no commit message at ${message}`);

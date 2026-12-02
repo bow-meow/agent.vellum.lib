@@ -276,7 +276,7 @@ export function localRepoDiff(R, mb, { git = runGit, textDiff = sqlTextDiff, con
   return formatted.text;
 }
 
-export async function prepareLocal(arg, { ar = DEFAULT_AR, skill, bases = {}, level = null, context = null } = {}, deps = {}) {
+export async function prepareLocal(arg, { ar = DEFAULT_AR, skill, bases = {}, level = null, context = null, loop = false, since = {} } = {}, deps = {}) {
   level = levelName(level);
   context ??= levelOf(level).context;
   const { bb, git = runGit, textDiff = sqlTextDiff, closest = closestBase, ticketBase } = deps;
@@ -321,7 +321,8 @@ export async function prepareLocal(arg, { ar = DEFAULT_AR, skill, bases = {}, le
 
       git(['-C', R, 'fetch', '-q', 'origin', pick.dest]);
       const mb = git(['-C', R, 'merge-base', 'HEAD', `origin/${pick.dest}`]).trim();
-      const diff = localRepoDiff(R, mb, { git, textDiff, context, notes });
+      // --since reviews only what changed after an earlier round's snapshot of this repo.
+      const diff = localRepoDiff(R, since[name] ?? mb, { git, textDiff, context, notes });
       writeFileSync(join(w, `${name}.diff`), diff);
       const changed = stats(parseDiff(diff)).changed;
       total += changed;
@@ -337,7 +338,7 @@ export async function prepareLocal(arg, { ar = DEFAULT_AR, skill, bases = {}, le
     }
   }
   writeFileSync(join(w, 'context.diff'), combined);
-  writeJson(join(w, 'repos.json'), { mode: 'local', dryRun: false, level, context, pr: null, ticketKey, ticketDir: TD, repos: entries });
+  writeJson(join(w, 'repos.json'), { mode: 'local', dryRun: false, level, context, loop, since, pr: null, ticketKey, ticketDir: TD, repos: entries });
   const suspicious = total > SUSPICIOUS_CHANGED;
   if (suspicious) notes.push(`${total} changed lines is far more than one ticket: the base is probably wrong, check before reviewing`);
   return { w: W, env: `${W}/env.sh`, level, ticketKey, repos: out, asks, notes, suspicious };
@@ -348,11 +349,11 @@ const ownSkillDir = () => posixPath(dirname(dirname(fileURLToPath(import.meta.ur
 const USAGE = `usage:
   prepare.mjs pr <bitbucket PR url> [--dry-run] [--level low|medium|high] [--context <lines>] [--ar <ai-review root>]
   prepare.mjs progress <W>
-  prepare.mjs local <ticket key or path> [--base <repo>=<branch>]... [--level low|medium|high] [--context <lines>] [--ar <ai-review root>]`;
+  prepare.mjs local <ticket key or path> [--base <repo>=<branch>]... [--level low|medium|high] [--context <lines>] [--loop] [--since <repo>=<sha>]... [--ar <ai-review root>]`;
 
 export function parseArgs(argv) {
   const a = [...argv];
-  const opts = { ar: DEFAULT_AR, dryRun: false, bases: {}, level: null, context: null };
+  const opts = { ar: DEFAULT_AR, dryRun: false, bases: {}, level: null, context: null, loop: false, since: {} };
   const pos = [];
   while (a.length) {
     const x = a.shift();
@@ -370,11 +371,17 @@ export function parseArgs(argv) {
       const m = String(a.shift() ?? '').match(/^([^=]+)=(.+)$/);
       if (!m) throw new UserError('--base takes <repo>=<branch>');
       opts.bases[m[1]] = m[2];
+    } else if (x === '--loop') opts.loop = true;
+    else if (x === '--since') {
+      const m = String(a.shift() ?? '').match(/^([^=]+)=([0-9a-f]{7,40})$/);
+      if (!m) throw new UserError('--since takes <repo>=<sha>');
+      opts.since[m[1]] = m[2];
     } else if (x.startsWith('--')) throw new UserError(`unknown option ${x}`);
     else pos.push(x);
   }
   const [cmd, target, ...extra] = pos;
   if (!['pr', 'progress', 'local'].includes(cmd) || !target || extra.length) throw new UserError('wrong arguments');
+  if (cmd !== 'local' && (opts.loop || Object.keys(opts.since).length)) throw new UserError('--loop and --since are for local mode');
   return { cmd, target, ...opts };
 }
 
@@ -399,7 +406,7 @@ async function main(argv) {
     else {
       let bb = null;
       try { bb = client(); } catch (e) { console.error(`prepare.mjs: ${e.message}; choosing bases without the open-PR lookup`); }
-      out = await prepareLocal(args.target, { ar: args.ar, skill: ownSkillDir(), bases: args.bases, level: args.level, context: args.context }, { bb });
+      out = await prepareLocal(args.target, { ar: args.ar, skill: ownSkillDir(), bases: args.bases, level: args.level, context: args.context, loop: args.loop, since: args.since }, { bb });
     }
     console.log(JSON.stringify(out, null, 2));
   } catch (e) {

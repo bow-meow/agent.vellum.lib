@@ -204,3 +204,15 @@ test('buildLocal saves review-findings.json and numbers the table by its n, with
   assert.match(out, /Which should I fix\?/);
   assert.doesNotMatch(out, /Post as/);
 });
+
+test('buildLocal in loop mode saves the file for ticket-quest to triage and asks nothing', () => {
+  const { root, w, put } = workDir();
+  const ticketDir = join(root, 'ticket');
+  mkdirSync(ticketDir);
+  put('repos.json', { mode: 'local', loop: true, dryRun: false, pr: null, ticketKey: 'SYM-1', ticketDir, repos: [{ name: 'repo', wt: '/r', clone: '/r', dest: 'master' }] });
+  put('verified.json', { findings: [confirmed('f1', 'Low', 'a.cs', 3, { repo: 'repo' })] });
+  put('factcheck.json', [{ id: 'f1', status: 'change', reviewers: ['correctness'], confidence: 'high', body: 'x **Correctness · change needed**\n\nbody f1\n\n_AI review · M_' }]);
+  const out = buildLocal(w, { repoStateFn: (name, path, dest) => ({ name, path, dest, head: 'h', dirty: false, snapshot: 'h' }) });
+  assert.match(out, /review-findings\.json for ticket-quest to triage\.$/);
+  assert.doesNotMatch(out, /Which should I fix\?/);
+});

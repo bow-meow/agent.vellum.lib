@@ -178,3 +178,12 @@ test('compare groups a level by size band and setting, with tokens and findings 
   ]);
   assert.throws(() => compare(runs, { level: 'medium', by: 'colour' }), /compare by context or model/);
 });
+
+test('commit refuses in loop mode: the repair stays a proposal', () => {
+  const w = workDir({ correctness: 1 }, { repos: { loop: true } });
+  writeFileSync(join(w, 'spend.json'), JSON.stringify({ source: { path: 'src', branch: 'main', head: 'h1', clean: true } }));
+  writeFileSync(join(w, 'msg.txt'), 'amag-pr-review: repair');
+  const { git, calls } = fakeGit();
+  assert.throws(() => commit(w, join(w, 'msg.txt'), { git, tests: () => {} }), /loop mode: record the repair as a proposal/);
+  assert.equal(calls.length, 0);
+});

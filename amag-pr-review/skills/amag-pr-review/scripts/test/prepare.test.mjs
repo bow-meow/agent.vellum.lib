@@ -367,3 +367,31 @@ test('parseArgs takes --context as a line count', () => {
   assert.throws(() => parseArgs(['local', 'SYM-1', '--context', 'lots']), UserError);
   assert.throws(() => parseArgs(['local', 'SYM-1', '--context', '500']), UserError);
 });
+
+test('parseArgs takes --loop and repeated --since for local mode only', () => {
+  const a = parseArgs(['local', 'SYM-1', '--loop', '--since', 'sc=abc1234', '--since', 'ipc=def5678']);
+  assert.equal(a.loop, true);
+  assert.deepEqual(a.since, { sc: 'abc1234', ipc: 'def5678' });
+  assert.equal(parseArgs(['local', 'SYM-1']).loop, false);
+  assert.throws(() => parseArgs(['local', 'SYM-1', '--since', 'nosha']), UserError);
+  assert.throws(() => parseArgs(['pr', 'u', '--loop']), UserError);
+});
+
+test('prepareLocal with --since reviews only what changed after the snapshot, untracked files included', async () => {
+  const { base, ticket, core } = ticketFixture();
+  const g = (...a) => execFileSync('git', ['-C', core, ...a], { encoding: 'utf8' }).trim();
+  const snap = g('stash', 'create');
+  writeFileSync(join(core, 'a.txt'), 'one\ntwo\nthree\n');
+  const ar = tmp('prep-ar-');
+  const out = await prepareLocal('SYM-77', { ar, skill: '/c/s', bases: { 'esg-core': 'release/1.0', ipc: 'release/1.0' }, loop: true, since: { 'esg-core': snap } },
+    { bb: null, git: noFetch, ticketBase: base, textDiff: () => '' });
+  const w = nativePath(out.w);
+  const diff = read(w, 'esg-core.diff');
+  assert.match(diff, /^\+three$/m);
+  assert.doesNotMatch(diff, /^\+two$/m);
+  assert.match(diff, /^\+\+\+ b\/new\.cs$/m);
+  assert.match(read(w, 'ipc.diff'), /^\+two$/m);
+  const repos = json(w, 'repos.json');
+  assert.equal(repos.loop, true);
+  assert.deepEqual(repos.since, { 'esg-core': snap });
+});
