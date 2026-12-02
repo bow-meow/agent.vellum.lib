@@ -81,6 +81,26 @@
         5
       ],
       "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "4bb2945 + decisions (references/decisions.md; step 8 short tagged chat block; DECISIONS.md in the ticket dir) (one run missed plan-check; rerun below)",
+      "scores": [
+        4,
+        5,
+        5
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "4bb2945 + decisions (references/decisions.md; step 8 short tagged chat block; DECISIONS.md in the ticket dir), rerun of the same frozen skill (passed full suite)",
+      "scores": [
+        5,
+        5,
+        5
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
     }
   ]
 }

@@ -167,6 +167,16 @@
         5
       ],
       "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-02",
+      "skill": "4bb2945 + decisions (references/decisions.md; step 8 short tagged chat block; DECISIONS.md in the ticket dir) (passed full suite)",
+      "scores": [
+        5,
+        6,
+        6
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
     }
   ]
 }

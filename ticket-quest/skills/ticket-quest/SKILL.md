@@ -170,15 +170,14 @@ tickets progress at different speeds; never block one on another.
      a row per `helper`, and one per shared script the task ran: `path | kind | goes to | command
      line`, from the [helper table](#handover-and-tools) (shared: kind `shared`, stays). A
      `duplicate` fails this item. No row says "or".
-8. **Close out honestly.** Jira status and worklog match reality: a logging-only or partial
-   deliverable is not "fixed". Commit, push, or PR only on the user's explicit say-so. Report per
-   ticket: what changed, what you verified and how, what you could not verify, each requirement
-   (open item) and its state, each `LOCAL ONLY` line close-check printed, each impact-list entry and how the change handles it, any behaviour the change
-   deliberately alters, and which module
-   maps were added or refreshed — they go in their own commit in the same PR when the user commits.
-   Write it into `HANDOVER.md` and say in the report what went under each heading: `Changed and
-   verified`, `Left and next step`, `Regression tests`, `Tools` (the step-7 rows bar duplicates,
-   at their final paths), rows as [references/close-check.md](references/close-check.md) gives.
+8. **Close out honestly.** Jira status and worklog match reality ([Honest state](#non-negotiables)). Commit, push, or PR only on the user's explicit say-so. Write into
+   `HANDOVER.md`, under `Changed and verified`, `Left and next step`, `Regression tests` and `Tools`
+   (rows by [references/close-check.md](references/close-check.md); step-7 rows, no duplicates):
+   what changed, what you verified and how, what you could not verify,
+   each requirement and its state, each `LOCAL ONLY` line close-check printed, how the change handles
+   each impact-list entry, behaviour deliberately altered, module maps added or refreshed (their
+   own commit). The chat report is a short
+   block per ticket, claims tagged, by [references/decisions.md](references/decisions.md).
    If the ticket taught a reusable technique, write an article by
    `C:\repos\articles\WRITING.md` when it exists. Last, the retro: read
    [references/ledger.md](references/ledger.md), put `ledger.mjs report --ticket <KEY>`'s block in the
@@ -201,6 +200,8 @@ The ticket dir (`<root>\<TICKET>\`, beside the worktrees, in no repo, never comm
   lists them. Each update rewrites every heading to the current state, a
   snapshot: stale lines replaced, done or superseded ones removed; history is in git. Handover
   notes live only here, never on the Jira ticket.
+- **`DECISIONS.md`**: a row per call someone could have made differently, by
+  [references/decisions.md](references/decisions.md).
 - **`tools\`**: this ticket's `repro` and `seed` helpers (below).
 
 Every helper is a `.ps1` with a help block (`.SYNOPSIS`, `.EXAMPLE`) and parameters, never a repo
@@ -341,7 +342,6 @@ Each of these is here because an agent was observed violating it, not because it
 - About to add a regression test for a feature an existing test covers.
 - Quiz mode: building before the user answered, or asking what a convention settles.
 - A test that reaches the change in a way users and the system never do.
-- About to run `git worktree add` by hand instead of `mk-worktree.mjs`.
 - About to open a file in a folder that has a `CLAUDE.md` you have not read.
 - About to close a ticket without running the miss ledger's report.
 
