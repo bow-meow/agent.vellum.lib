@@ -15,7 +15,7 @@
 // The last stdout line is always a JSON summary.
 
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -54,11 +54,22 @@ export function ticketDirOf(root, ticket) {
   return name ? join(root, name) : null;
 }
 
+// The first line names the version that did the original work; a build-on adds its own below it.
+export function versionIn(handoverFile) {
+  if (!existsSync(handoverFile)) return null;
+  return readFileSync(handoverFile, 'utf8').match(/^ticket-quest: ([0-9a-f]{7,40})\b/m)?.[1] ?? null;
+}
+
 export function handoverVersion(root, ticket) {
   const dir = ticketDirOf(root, ticket);
-  const file = dir && join(dir, 'HANDOVER.md');
-  if (!file || !existsSync(file)) return null;
-  return readFileSync(file, 'utf8').match(/^ticket-quest: (\S+)/m)?.[1] ?? null;
+  return dir ? versionIn(join(dir, 'HANDOVER.md')) : null;
+}
+
+// A torn last line from a crash mid-append would otherwise swallow the next row written.
+function appendLines(file, lines) {
+  mkdirSync(dirname(file), { recursive: true });
+  const torn = existsSync(file) && statSync(file).size > 0 && !readFileSync(file, 'utf8').endsWith('\n');
+  appendFileSync(file, (torn ? '\n' : '') + lines.map(l => JSON.stringify(l) + '\n').join(''));
 }
 
 export function validateRow(row) {
@@ -95,8 +106,7 @@ export function appendRows(root, rows) {
   if (errs.length) throw new ExitError(1, errs.join('\n'));
   if (!rows.length) return 0;
   try {
-    mkdirSync(ledgerDir(root), { recursive: true });
-    appendFileSync(missesFile(root), rows.map(r => JSON.stringify(r) + '\n').join(''));
+    appendLines(missesFile(root), rows);
   } catch (e) {
     throw new ExitError(2, `cannot write ${missesFile(root)}: ${e.message}`);
   }
@@ -247,16 +257,15 @@ export function buildReport(allRows, actions, opts = {}) {
     return s.misses >= 3 && s.tickets >= 2 ? [s] : [];
   });
 
-  const rate = (inPeriod, ts, before) => {
-    const ts_ = tickets.filter(t => (firstTs.get(t) < ts) === before);
-    return per(inPeriod.filter(r => ts_.includes(r.ticket)).length, ts_.length);
-  };
+  const period = (ts, before) => tickets.filter(t => (firstTs.get(t) < ts) === before);
+  const rate = (inPeriod, ts_) => per(inPeriod.filter(r => ts_.includes(r.ticket)).length, ts_.length);
   const actionRows = actions.map(a => {
     const cls = misses.filter(r => classKey(r) === classKey(a));
+    const before = period(a.ts, true), after = period(a.ts, false);
     return {
       id: a.id, step: a.step, category: a.category, kind: a.kind, verdict: a.verdict ?? null,
-      ratePerTicketBefore: rate(cls, a.ts, true),
-      ratePerTicketAfter: rate(cls, a.ts, false),
+      ratePerTicketBefore: rate(cls, before), ticketsBefore: before.length,
+      ratePerTicketAfter: rate(cls, after), ticketsAfter: after.length,
     };
   });
 
@@ -277,7 +286,7 @@ function report(root, opts) {
   if (opts.ticket) console.log(table(`Ticket ${opts.ticket}`, r.perTicket, ['ticket', 'skillCommit', 'escaped', 'caught', 'noise']));
   console.log(table('Due for an action', r.due, ['step', 'category', 'misses', 'tickets']));
   console.log(table('By skill version', r.bySkillCommit, ['skillCommit', 'tickets', 'escapedPerTicket', 'caughtPerTicket']));
-  console.log(table('Actions', r.actions, ['id', 'step', 'category', 'kind', 'verdict', 'ratePerTicketBefore', 'ratePerTicketAfter']));
+  console.log(table('Actions', r.actions, ['id', 'step', 'category', 'kind', 'verdict', 'ratePerTicketBefore', 'ticketsBefore', 'ratePerTicketAfter', 'ticketsAfter']));
   if (skipped) console.log(`${skipped} unreadable line(s) in misses.jsonl were skipped.`);
   const sum = (k) => r.perTicket.reduce((n, t) => n + t[k], 0);
   return { tickets: r.perTicket.length, escaped: sum('escaped'), caught: sum('caught'), noise: sum('noise'), due: r.due.length, skippedLines: skipped };
@@ -285,8 +294,7 @@ function report(root, opts) {
 
 function appendAction(root, line) {
   try {
-    mkdirSync(ledgerDir(root), { recursive: true });
-    appendFileSync(actionsFile(root), JSON.stringify(line) + '\n');
+    appendLines(actionsFile(root), [line]);
   } catch (e) {
     throw new ExitError(2, `cannot write ${actionsFile(root)}: ${e.message}`);
   }
@@ -361,7 +369,8 @@ const COMMANDS = {
   'import-review'(opts, [ticketDir]) {
     if (!ticketDir || !opts.source) throw new ExitError(1, 'usage: ledger.mjs import-review <ticketDir> --source <source> [--file <name>]');
     if (!SOURCES.includes(opts.source)) throw new ExitError(1, `source: '${opts.source}' is not one of ${SOURCES.join(', ')}`);
-    const skillCommitOf = (review) => handoverVersion(opts.root, review.ticketKey) ?? skillVersion();
+    const skillCommitOf = (review) =>
+      versionIn(join(ticketDir, 'HANDOVER.md')) ?? handoverVersion(opts.root, review.ticketKey) ?? skillVersion();
     return importFile(opts.root, join(ticketDir, opts.file), opts.source, skillCommitOf, {});
   },
   backfill(opts) {

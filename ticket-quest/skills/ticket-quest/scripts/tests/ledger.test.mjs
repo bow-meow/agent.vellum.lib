@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildReport, commitAt, latestByKey, readRows, rowsFromReview, validateRow } from '../ledger.mjs';
+import { buildReport, commitAt, handoverVersion, latestByKey, readRows, rowsFromReview, validateRow } from '../ledger.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../ledger.mjs', import.meta.url));
 
@@ -252,4 +252,44 @@ test('action add numbers actions; settle: the last verdict per id wins', () => {
   assert.equal(cli('action', 'add', rowFile({ ...a, kind: 'poster' })).code, 1);
   const r = JSON.parse(lastLine(cli('report', '--json')));
   assert.equal(r.actions.find(x => x.id === 'a1').verdict, 'worked');
+});
+
+test('add after a torn last line keeps the new row', () => {
+  mkdirSync(join(root, '_ledger'));
+  writeFileSync(ledgerFile, JSON.stringify(row({ ref: 'a' })) + '\n{"ticket":"SYM-');
+  assert.equal(cli('add', rowFile(row({ ref: 'b' }))).code, 0);
+  const { rows, skipped } = readRows(ledgerFile);
+  assert.equal(skipped, 1);
+  assert.deepEqual(rows.map(r => r.ref), ['a', 'b']);
+});
+
+test('action add after a torn last line keeps the new action', () => {
+  mkdirSync(join(root, '_ledger'));
+  writeFileSync(join(root, '_ledger', 'actions.jsonl'), '{"id":"a');
+  const a = { step: 'verify', category: 'correctness', kind: 'scenario', commit: 'c9' };
+  assert.equal(cli('action', 'add', rowFile(a)).code, 0);
+  assert.equal(readRows(join(root, '_ledger', 'actions.jsonl')).rows.length, 1);
+});
+
+test('handoverVersion takes the first hex commit and ignores trailing text', () => {
+  mkdirSync(join(root, 'SYM-1'));
+  writeFileSync(join(root, 'SYM-1', 'HANDOVER.md'), 'ticket-quest: abc123def456, 9f8e7d6c5b4a\n');
+  assert.equal(handoverVersion(root, 'SYM-1'), 'abc123def456');
+});
+
+test('import-review reads the version from the HANDOVER.md in the dir it was given', () => {
+  const dir = join(root, 'SYM-1-j2');
+  writeReview(dir, [finding()]);
+  writeFileSync(join(dir, 'HANDOVER.md'), 'ticket-quest: 0123456789ab\n');
+  assert.equal(cli('import-review', dir, '--source', 'judge-r1').code, 0);
+  assert.equal(readRows(ledgerFile).rows[0].skillCommit, '0123456789ab');
+});
+
+test('action rows carry the ticket counts behind each rate', () => {
+  const action = { id: 'a1', ts: '2026-11-15T00:00:00Z', step: 'verify', category: 'correctness', kind: 'scenario' };
+  const rows = [row({ ticket: 'SYM-1', ref: 'a', ts: '2026-11-01T00:00:00Z' }), row({ ticket: 'SYM-2', ref: 'b', ts: '2026-11-01T00:00:00Z' }),
+                row({ ticket: 'SYM-3', ref: 'c', ts: '2026-11-20T00:00:00Z' })];
+  const [a] = buildReport(rows, [action], {}).actions;
+  assert.equal(a.ticketsBefore, 2);
+  assert.equal(a.ticketsAfter, 1);
 });

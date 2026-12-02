@@ -20,7 +20,11 @@ node scripts/ledger.mjs action add <action.json>                 { step, categor
 node scripts/ledger.mjs action settle <id> <worked|no-effect|worse> "<before → now rates>"
 ```
 
-Exit `1` names the bad field; nothing was written.
+Exit `1` names the bad field; `add`, `import-review` and `action` then wrote nothing.
+
+`HANDOVER.md`'s first line is `ticket-quest: <commit>`, the version that did the original work, and
+rows take their `skillCommit` from it. A build-on that runs a different version adds its own as a
+second `ticket-quest: <commit>` line directly under the first, never on the same line.
 
 ## A row
 
@@ -66,9 +70,11 @@ drives an action.
 - **From amag-pr-respond** (it finds this skill's directory as `TQ`):
   - *local mode*, once the findings' states are saved: `step` and `stepWhy` on each handled finding,
     then `import-review <ticketDir> --source user-review`;
-  - *PR mode*, after the replies are posted, for each *fix* or *push-back* thread: one `human-pr` row
-    through `add`, with `ref` the root comment id, `outcome` `fixed` or `dismissed`, `reason` the
-    reply's first sentence, and `step`/`stepWhy` from the table above.
+  - *PR mode*, only when the PR's source branch is `<prefix>/<TICKET>_<slug>` and
+    `C:\repos\ticket-work\<TICKET>` exists, after the replies are posted: for each *fix* or
+    *push-back* thread, one `human-pr` row through `add`, with `ticket` that `<TICKET>`, `ref` the
+    root comment id, `outcome` `fixed` or `dismissed`, `reason` the reply's first sentence, and
+    `step`/`stepWhy` from the table above.
 
   ticket-quest not installed → amag-pr-respond says so in its summary and goes on.
 
@@ -83,6 +89,6 @@ drives an action.
    - `static-rule`: an Opengrep rule in amag-pr-review's `rules/`;
    - `waiver`: the user confirms the finding is intended, and it is recorded once.
 3. Once the chosen change has landed, `action add` with its commit.
-4. For each action without a verdict whose rate after has 3 or more tickets behind it, compare
+4. For each action without a verdict whose `ticketsAfter` is 3 or more, compare
    `ratePerTicketBefore` with `ratePerTicketAfter` and `action settle`: `worked` when the rate fell by
    a third or more, `worse` when it rose, else `no-effect`.

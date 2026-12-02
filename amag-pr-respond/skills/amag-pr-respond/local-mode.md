@@ -109,7 +109,7 @@ anything that changed.
 
 ### L8. On approval — record
 
-Edit `review-findings.json` (Edit tool), only the `state` and `resolution` of handled findings, and the `fix` record of an undone fix:
+Edit `review-findings.json` (Edit tool), only the `state`, `resolution`, `step` and `stepWhy` of handled findings, and the `fix` record of an undone fix:
 fix → `fixed`; push-back → `dismissed`; clarify → stays `open` unless the user decided at the pause.
 A fix the user undid at the pause loses its `fix` record too. Add the don't-flag lines the user
 accepted. Nothing else is written, and the code edits stay uncommitted.
