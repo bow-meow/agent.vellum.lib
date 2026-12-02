@@ -90,6 +90,37 @@ export function checkPlan(h) {
   return out;
 }
 
+export function checkRequirements(h) {
+  return h.requirements.flatMap(r => {
+    if (r.state === ' ') return [refusal('requirement', r.text, `not done: ${r.text}`, 'scope')];
+    if (r.state === 'x' && !isCheckable(r.evidence)) {
+      return [refusal('requirement', r.text, `evidence names nothing checkable (a \`command\`, file:line, run id, count or commit): ${r.raw}`, 'scope')];
+    }
+    if (r.state === '~' && !r.dropped) return [refusal('requirement', r.text, `dropped with no reason: ${r.raw}`, 'scope')];
+    return [];
+  });
+}
+
+const COUNT_RE = /\b(\d+)\s*(?:\/|of)\s*\d+\b|\b(\d+) passed\b/;
+
+// "Tests pass" over a filter that matched nothing reads the same as a real pass, so the count is required.
+export function checkTestClaims(h) {
+  return (h.sections['Changed and verified'] ?? []).flatMap(line => {
+    if (!/\b(pass|passes|passed|green)\b/i.test(line)) return [];
+    const m = line.match(COUNT_RE);
+    if (!m) return [refusal('test-count', line, `a pass with no count (N passed of M): ${line}`, 'verify')];
+    if (Number(m[1] ?? m[2]) === 0) return [refusal('test-count', line, `a pass over zero tests: ${line}`, 'verify')];
+    return [];
+  });
+}
+
+export function checkRegression(h) {
+  return (h.sections['Regression tests'] ?? []).filter(l => l.includes('|')).flatMap(row => {
+    if (/\b\d{8}-\d{6}\b/.test(row) || /not run\s*[:—-]\s*\S/.test(row)) return [];
+    return [refusal('regression', row, `regression row with no run id (or "not run: <why>"): ${row}`, 'regression')];
+  });
+}
+
 export function parseArgs(argv) {
   const opts = { root: 'C:\\repos\\ticket-work', bases: {}, noLedger: false, positional: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -127,6 +158,13 @@ const COMMANDS = {
   plan(opts, [ticketDir]) {
     if (!ticketDir) throw new ExitError(2, 'usage: close-check.mjs plan <ticketDir>');
     const refusals = checkPlan(readHandover(ticketDir));
+    report(refusals);
+    return { refusals };
+  },
+  close(opts, [ticketDir]) {
+    if (!ticketDir) throw new ExitError(2, 'usage: close-check.mjs close <ticketDir> [--base <repoDir>=<ref>]...');
+    const h = readHandover(ticketDir);
+    const refusals = [...checkPlan(h), ...checkRequirements(h), ...checkTestClaims(h), ...checkRegression(h)];
     report(refusals);
     return { refusals };
   },

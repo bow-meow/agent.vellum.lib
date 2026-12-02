@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkPlan, isCheckable, parseHandover } from '../close-check.mjs';
+import { checkPlan, checkRegression, checkRequirements, checkTestClaims, isCheckable, parseHandover } from '../close-check.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../close-check.mjs', import.meta.url));
 
@@ -110,4 +110,34 @@ test('plan CLI exits 2 when there is no HANDOVER.md', () => {
   const dir = join(root, 'SYM-3');
   mkdirSync(dir);
   assert.equal(cli('plan', dir).code, 2);
+});
+
+test('checkRequirements', () => {
+  const r = checkRequirements(parseHandover(fullHandover({ requirements: [
+    '- [ ] a', '- [x] b (evidence: done)', '- [x] c (evidence: `dotnet test` 4 of 4)', '- [~] d (dropped: )', '- [~] e (dropped: needs a rig)'] })));
+  assert.deepEqual(r.map(x => x.item), ['a', 'b', 'd']);
+  assert.ok(r.every(x => x.check === 'requirement' && x.step === 'scope'));
+});
+
+test('checkTestClaims refuses missing and zero counts, accepts real ones', () => {
+  const r = checkTestClaims(parseHandover(fullHandover({ changed: [
+    '- unit tests pass', '- filter ran: 0 passed', '- smoke: 0/0 green', '- ReaderTests 82/82 passed', '- proofs: 14 of 14 proved',
+    '- build is green: 3 passed'] })));
+  assert.deepEqual(r.map(x => x.item), ['- unit tests pass', '- filter ran: 0 passed', '- smoke: 0/0 green']);
+  assert.ok(r.every(x => x.check === 'test-count' && x.step === 'verify'));
+});
+
+test('checkRegression', () => {
+  const r = checkRegression(parseHandover(fullHandover({ regression: [
+    'a.json | x | run 20261127-183625-28116 passed', 'b.json | y | written, queued', 'c.json | z | written, not run: rig down',
+    'd.json | w | written, not run'] })));
+  assert.deepEqual(r.map(x => x.item.split(' |')[0]), ['b.json', 'd.json']);
+});
+
+test('close CLI refuses an unchecked requirement and passes a clean ticket', () => {
+  const bad = cli('close', ticketDir('SYM-1', fullHandover()), '--no-ledger');
+  assert.equal(bad.code, 1);
+  assert.match(bad.out, /REFUSED requirement/);
+  const good = cli('close', ticketDir('SYM-2', fullHandover({ requirements: ['- [x] a (evidence: `dotnet test` 4 of 4)'] })), '--no-ledger');
+  assert.equal(good.code, 0, good.out);
 });
