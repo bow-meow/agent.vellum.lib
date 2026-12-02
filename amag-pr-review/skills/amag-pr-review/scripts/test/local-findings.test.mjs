@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { decisions, findingsFile } from '../local-findings.mjs';
+import { decisions, findingsFile, repoState, waiverLines } from '../local-findings.mjs';
 
 const script = fileURLToPath(new URL('../local-findings.mjs', import.meta.url));
 
@@ -170,4 +170,26 @@ test('provenance names the fix that added the flagged lines, from either round\'
   assert.equal(hit[0].source, prev);
   assert.match(hit[0].finding, /No UTC timestamps\./);
   assert.deepEqual(JSON.parse(run('provenance', repo, 'a', 'Log.cs', '1', '2', prev)), []);
+});
+
+test('repoState records a snapshot of the tree, uncommitted edits included', () => {
+  const { repo } = fixture();
+  const s = repoState('a', repo, 'main');
+  assert.equal(git(repo, 'cat-file', '-t', s.snapshot), 'commit');
+  assert.notEqual(s.snapshot, s.head);
+  git(repo, 'checkout', '--', 'Log.cs');
+  assert.equal(repoState('a', repo, 'main').snapshot, git(repo, 'rev-parse', 'HEAD'));
+});
+
+test('waiverLines turns the confirmed waivers for these repos into user decisions', () => {
+  const lines = waiverLines([
+    { repo: 'symmetryclassic', pattern: '99\.99', reason: 'local pack', confirmed: '2026-11-24' },
+    { repo: 'other', pattern: 'x', reason: 'y', confirmed: '2026-01-01' },
+  ], ['symmetryclassic']);
+  assert.deepEqual(lines, ['- symmetryclassic: changes matching /99\.99/ → User decision: local pack (waivers.json, confirmed 2026-11-24)']);
+});
+
+test('CLI waivers prints nothing when the file is missing', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lf-'));
+  assert.equal(run('waivers', join(dir, 'none.json'), 'symmetryclassic'), '');
 });

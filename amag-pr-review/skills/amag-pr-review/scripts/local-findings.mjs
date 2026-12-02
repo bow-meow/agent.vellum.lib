@@ -43,10 +43,17 @@ export function decisions(previous) {
     });
 }
 
-// head + dirty let a later reader tell whether line numbers may have moved since the review.
+// head + dirty let a later reader tell whether line numbers may have moved since the review; snapshot
+// is the reviewed tree, so a later round can review only what changed after it (prepare.mjs --since).
 export function repoState(name, path, dest) {
   const git = (...a) => execFileSync('git', ['-C', path, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  return { name, path, dest, head: git('rev-parse', 'HEAD'), dirty: git('status', '--porcelain') !== '' };
+  return { name, path, dest, head: git('rev-parse', 'HEAD'), dirty: git('status', '--porcelain') !== '', snapshot: snapshot(path) };
+}
+
+// A waiver is a user decision recorded once (ticket-quest's _ledger/waivers.json), so every review sees it.
+export function waiverLines(waivers, repos) {
+  return (waivers ?? []).filter(w => repos.includes(w.repo))
+    .map(w => `- ${w.repo}: changes matching /${w.pattern}/ → User decision: ${w.reason} (waivers.json, confirmed ${w.confirmed})`);
 }
 
 function gitIn(path, args, okStatuses = [0]) {
@@ -126,6 +133,10 @@ if (invoked === fileURLToPath(import.meta.url).toLowerCase()) {
     if (existsSync(args[1])) for (const line of decisions(JSON.parse(readFileSync(args[1], 'utf8')))) console.log(line);
     process.exit(0);
   }
+  if (args[0] === 'waivers') {
+    if (existsSync(args[1])) for (const line of waiverLines(JSON.parse(readFileSync(args[1], 'utf8')), args.slice(2))) console.log(line);
+    process.exit(0);
+  }
   const fail = msg => { console.error(msg); process.exit(1); };
   if (args[0] === 'snapshot') {
     console.log(snapshot(args[1]));
@@ -156,7 +167,7 @@ if (invoked === fileURLToPath(import.meta.url).toLowerCase()) {
     console.log(JSON.stringify(provenance(sources, repo, path, flagged)));
     process.exit(0);
   }
-  const usage = 'usage: local-findings.mjs decisions <prev.json> | snapshot <repo-path> | record-fix | fix-diff | provenance | save <verified.json> <factcheck.json> <out.json> --ticket <KEY> (--repo <name> <path> <dest>)...';
+  const usage = 'usage: local-findings.mjs decisions <prev.json> | waivers <waivers.json> <repo>... | snapshot <repo-path> | record-fix | fix-diff | provenance | save <verified.json> <factcheck.json> <out.json> --ticket <KEY> (--repo <name> <path> <dest>)...';
   const ticketAt = args.indexOf('--ticket');
   const ticketKey = ticketAt >= 0 ? args.splice(ticketAt, 2)[1] : null;
   const repos = [];
