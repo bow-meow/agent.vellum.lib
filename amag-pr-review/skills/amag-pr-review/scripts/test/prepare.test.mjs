@@ -245,24 +245,24 @@ const progressWork = ({ repos = {}, split = {}, files = {} } = {}) => {
 test('postProgress deletes stale notices, posts the reviewing cat and records it in progress.json', async () => {
   const w = progressWork({ split: { staleProgress: [3, 4], status: null } });
   const bb = withEdit(fakeBb());
-  const out = await postProgress(w, { bb, model: () => 'm' });
+  const out = await postProgress(w, { bb, model: () => 'm', random: () => 0 });
   assert.equal(out.posted, 99);
   assert.equal(out.state, 'reviewing');
   assert.deepEqual(out.deleted, [3, 4]);
-  assert.deepEqual(json(w, 'progress.json'), { id: 99, state: 'reviewing' });
+  assert.deepEqual(json(w, 'progress.json'), { id: 99, state: 'reviewing', design: 'classic' });
   const body = bb.log.find(([k]) => k === 'general')[4];
-  assert.match(body, /REVIEWING YOUR PR/);
+  assert.match(body, /\( o_o \)    Reviewing your PR\.\.\./);
   assert.equal(read(w, 'body-progress.txt'), body);
 });
 
 test('postProgress edits the PR\'s existing cat to "again" instead of posting another', async () => {
-  const w = progressWork({ split: { staleProgress: [], status: 42 } });
+  const w = progressWork({ split: { staleProgress: [], status: 42, statusDesign: 'tabby' } });
   const bb = withEdit(fakeBb());
   const out = await postProgress(w, { bb, model: () => 'm' });
-  assert.deepEqual([out.posted, out.state], [42, 'again']);
+  assert.deepEqual([out.posted, out.state, out.design], [42, 'again', 'tabby']);
   assert.equal(bb.log.some(([k]) => k === 'general'), false);
-  assert.match(bb.log.find(([k]) => k === 'edit')[2], /LET'S TAKE ANOTHER LOOK/);
-  assert.deepEqual(json(w, 'progress.json'), { id: 42, state: 'again' });
+  assert.match(bb.log.find(([k]) => k === 'edit')[2], /\(  O   O  \)    Let's take another look\./);
+  assert.deepEqual(json(w, 'progress.json'), { id: 42, state: 'again', design: 'tabby' });
 
   const prev = progressWork({ files: { 'state-prev.json': { reviewedCommit: 'abc' } } });
   assert.equal((await postProgress(prev, { bb: withEdit(fakeBb()), model: () => 'm' })).state, 'again');
@@ -287,7 +287,7 @@ test('postProgress on a merged PR turns its cat to merged, unless the dry run wa
   const bb = withEdit(fakeBb());
   const out = await postProgress(progressWork({ repos: merged, split: { status: 42 } }), { bb, model: () => 'm' });
   assert.deepEqual([out.posted, out.state], [42, 'merged']);
-  assert.match(bb.log.find(([k]) => k === 'edit')[2], /PURRFECT\. ALL MERGED!/);
+  assert.match(bb.log.find(([k]) => k === 'edit')[2], /Purrfect\. All merged!/);
 
   for (const [repos, split] of [[{ ...merged, requestedDryRun: true }, { status: 42 }], [merged, { status: null }],
     [{ ...merged, pr: { ...merged.pr, state: 'DECLINED' } }, { status: 42 }], [{ ...merged, pr: { ...merged.pr, mine: true } }, { status: 42 }]]) {

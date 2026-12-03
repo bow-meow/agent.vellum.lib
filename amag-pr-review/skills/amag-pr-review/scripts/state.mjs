@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isOurs, isProgress, isStatusCat } from './comment.mjs';
+import { catDesign, isOurs, isProgress, isStatusCat } from './comment.mjs';
 
 export function fingerprint(fileText, line) {
   const lines = fileText.split(/\r?\n/);
@@ -56,7 +56,7 @@ export function threadRoots(values) {
 
 export function splitComments(values, meAccountId, authorAccountId = null) {
   const ours = [], others = [], progress = [];
-  let status = null;
+  let status = null, statusRaw = null;
   const roots = threadRoots(values);
   // Comment ids only grow, so a higher id in the same thread was posted after ours.
   const authorRepliesAfter = id => authorAccountId == null ? [] : values
@@ -64,9 +64,12 @@ export function splitComments(values, meAccountId, authorAccountId = null) {
     .map(o => ({ id: o.id, raw: o.content?.raw ?? '' }));
   for (const c of values) {
     if (c.deleted) continue;
-    if (c.user?.account_id === meAccountId && isProgress(c.content?.raw)) {
+    if (c.user?.account_id === meAccountId && !c.inline && isProgress(c.content?.raw)) {
       // The newest cat is the PR's status comment; any other notice is stale.
-      if (isStatusCat(c.content?.raw) && (status == null || c.id > status)) { if (status != null) progress.push(status); status = c.id; }
+      if (isStatusCat(c.content?.raw) && (status == null || c.id > status)) {
+        if (status != null) progress.push(status);
+        [status, statusRaw] = [c.id, c.content.raw];
+      }
       else progress.push(c.id);
       continue;
     }
@@ -88,7 +91,7 @@ export function splitComments(values, meAccountId, authorAccountId = null) {
       ours.push({ ...item, authorReplied: authorReplies.length > 0, authorReplies });
     } else others.push(item);
   }
-  return { ours, others, progress, status };
+  return { ours, others, progress, status, statusDesign: catDesign(statusRaw) };
 }
 
 function main([cmd, ...a]) {
@@ -108,11 +111,11 @@ function main([cmd, ...a]) {
   if (cmd === 'split-comments' && (a.length === 3 || a.length === 4)) {
     const { values } = JSON.parse(readFileSync(a[0], 'utf8'));
     const me = JSON.parse(readFileSync(a[1], 'utf8')).account_id;
-    const { ours, others, progress, status } = splitComments(values, me, a[3] ?? null);
+    const { ours, others, progress, status, statusDesign } = splitComments(values, me, a[3] ?? null);
     mkdirSync(a[2], { recursive: true });
     writeFileSync(join(a[2], 'comments-ours.json'), JSON.stringify(ours, null, 2));
     writeFileSync(join(a[2], 'comments-others.json'), JSON.stringify(others, null, 2));
-    return { ours: ours.length, others: others.length, staleProgress: progress, status };
+    return { ours: ours.length, others: others.length, staleProgress: progress, status, statusDesign };
   }
   console.error('usage: state.mjs fingerprint <file> <line> | locate <file> <fingerprint> <oldLine> | path|load|save <ws> <repo> <pr> | split-comments <comments.json> <me.json> <out-dir> [author-account-id]');
   process.exit(2);

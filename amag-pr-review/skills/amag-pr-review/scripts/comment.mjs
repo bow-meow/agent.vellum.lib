@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { designOf, drawCat, STATES } from './cats.mjs';
 
 const LABEL = { change: 'change needed', note: 'note' };
 export const STATUSES = Object.keys(LABEL);
@@ -143,39 +144,31 @@ export function followup(kind, { model, line, text }) {
 
 // Not a finding: one comment per PR whose cat each review step edits, so it never needs a finding status.
 // The other two forms are the notices that were deleted at cleanup; a crashed run may have left one behind.
-const CAT_RE = /^\s*```\n {2}\/\\_\/\\[^\n]*\n[\s\S]*?\n```\s*\n\s*_AI review · [^_\n]+_\s*$/;
+const CAT_RE = /^\s*```\r?\n([\s\S]*?)\r?\n```\s*\n\s*_AI review · [^_\n]+_\s*$/;
 const PROGRESS_RE = /^\s*⏳ \*\*Review in progress\*\*[ \t]*\n[\s\S]*\n[ \t]*_AI review · [^_\n]+_\s*$|^\s*⏳ \*\*review in progress\*\* · 🤖 AI:/;
 
-const cat = (face, caption) => ['  /\\_/\\', ` ( ${face} )    ${caption}`, ' /     \\', '(___|___)~~~'];
-const CATS = {
-  reviewing: cat('o_o', 'REVIEWING YOUR PR...'),
-  again: cat('O_O', "LET'S TAKE ANOTHER LOOK."),
-  issues: cat('o.O', 'I FOUND A FEW THINGS.'),
-  changes: cat('-.-', 'A FEW CHANGES NEEDED.'),
-  waiting: ['  /\\_/\\     z Z', ' ( -_- )  z', ' /     \\    AWAITING CHANGES...', '(___|___)~~~'],
-  approved: cat('^_^', 'LOOKING GOOD!'),
-  failed: cat('@_@', 'SOMETHING WENT WRONG.'),
-  merged: cat('^w^', 'PURRFECT. ALL MERGED!'),
-};
-export const PROGRESS_STATES = Object.keys(CATS);
+export const PROGRESS_STATES = STATES;
 
 // Bitbucket's markdown drops leading spaces outside a code block, which would flatten the cat.
-export function progress({ model, state = 'reviewing' }) {
-  if (!CATS[state]) throw new Error(`unknown progress state "${state}"; one of ${PROGRESS_STATES.join(', ')}`);
-  return ['```', ...CATS[state], '```', '', footer(model)].join('\n');
+export function progress({ model, state = 'reviewing', design = 'classic' }) {
+  return ['```', ...drawCat(design, state), '```', '', footer(model)].join('\n');
 }
 
 export const isStatusCat = text => CAT_RE.test(String(text ?? ''));
+export const catDesign = text => {
+  const m = String(text ?? '').match(CAT_RE);
+  return m ? designOf(m[1].split(/\r?\n/)) : null;
+};
 export const isProgress = text => isStatusCat(text) || PROGRESS_RE.test(String(text ?? ''));
 
 const invoked = process.argv[1] && resolve(process.argv[1]).toLowerCase();
 if (invoked === fileURLToPath(import.meta.url).toLowerCase()) {
   const [cmd, kind, a] = process.argv.slice(2);
   const usage = 'usage: comment.mjs followup still-applies|needs-reply <line>'
-    + ' | comment.mjs followup disputed   (reply text on stdin) | comment.mjs progress [<state>]';
+    + ' | comment.mjs followup disputed   (reply text on stdin) | comment.mjs progress [<state> [<design>]]';
   const model = readModel();
   if (cmd === 'progress') {
-    try { process.stdout.write(progress({ model, state: kind })); }
+    try { process.stdout.write(progress({ model, state: kind, design: a })); }
     catch (e) { console.error(`${e.message}\n${usage}`); process.exit(2); }
     process.exit(0);
   }

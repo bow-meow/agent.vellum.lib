@@ -10,6 +10,7 @@ import { progress, readModel } from './comment.mjs';
 import { nativePath, posixPath, prEnv, shellQuote } from './env.mjs';
 import { binarySqlPaths, textDiffs } from './sql-index-map.mjs';
 import { loadState, splitComments, statePath } from './state.mjs';
+import { randomDesign } from './cats.mjs';
 import { saveStatus } from './status.mjs';
 import { closestBase, repoSlug, resolveTicketDir, ticketKeyOf, ticketRepos } from './ticket-repos.mjs';
 
@@ -162,10 +163,10 @@ export async function preparePr({ ws, repo, id, ar = DEFAULT_AR, skill, dryRun =
   writeJson(at('comments.json'), comments);
 
   const authorId = pr.author?.account_id ?? null;
-  const { ours, others, progress: stale, status } = splitComments(comments.values ?? [], me.account_id, authorId);
+  const { ours, others, progress: stale, status, statusDesign } = splitComments(comments.values ?? [], me.account_id, authorId);
   writeJson(at('comments-ours.json'), ours);
   writeJson(at('comments-others.json'), others);
-  writeJson(at('split-comments.json'), { ours: ours.length, others: others.length, staleProgress: stale, status });
+  writeJson(at('split-comments.json'), { ours: ours.length, others: others.length, staleProgress: stale, status, statusDesign });
 
   const statePrev = loadState(stateFile(ws, repo, id));
   writeJson(at('state-prev.json'), statePrev);
@@ -227,21 +228,22 @@ export async function preparePr({ ws, repo, id, ar = DEFAULT_AR, skill, dryRun =
 }
 
 export async function postProgress(W, deps = {}) {
-  const { bb, model = () => readModel() } = deps;
+  const { bb, model = () => readModel(), random = Math.random } = deps;
   const w = nativePath(posixPath(W));
   const at = f => join(w, f);
   const readOr = (f, fallback) => { try { return JSON.parse(readFileSync(at(f), 'utf8')); } catch { return fallback; } };
   const { dryRun, requestedDryRun, pr } = JSON.parse(readFileSync(at('repos.json'), 'utf8'));
   const split = readOr('split-comments.json', {});
   const existing = split.status ?? null;
+  const design = split.statusDesign ?? randomDesign(random);
   const first = e => String(e.message ?? e).split('\n')[0];
   if (dryRun) {
     // Not open means a dry run, but the cat left by the last review should still say it merged.
     if (pr.state !== 'MERGED' || existing == null || requestedDryRun || pr.mine)
       return { posted: null, deleted: [], skipped: 'dryRun', notes: [] };
     try {
-      await bb.edit(pr.ws, pr.repo, pr.id, existing, progress({ model: model(), state: 'merged' }));
-      return { posted: existing, state: 'merged', deleted: [], notes: [] };
+      await bb.edit(pr.ws, pr.repo, pr.id, existing, progress({ model: model(), state: 'merged', design }));
+      return { posted: existing, state: 'merged', design, deleted: [], notes: [] };
     } catch (e) {
       return { posted: null, deleted: [], notes: [`status comment not set to merged: ${first(e)}`] };
     }
@@ -253,14 +255,14 @@ export async function postProgress(W, deps = {}) {
   }
   const again = existing != null || isIncremental(readOr('state-prev.json', null), readOr('comments-ours.json', []));
   const state = again ? 'again' : 'reviewing';
-  const body = progress({ model: model(), state });
+  const body = progress({ model: model(), state, design });
   writeFileSync(at('body-progress.txt'), body);
   try {
     const id = existing != null
       ? (await bb.edit(pr.ws, pr.repo, pr.id, existing, body), existing)
       : (await bb.general(pr.ws, pr.repo, pr.id, body)).id;
-    saveStatus(w, { id, state });
-    return { posted: id, state, deleted, notes };
+    saveStatus(w, { id, state, design });
+    return { posted: id, state, design, deleted, notes };
   } catch (e) {
     notes.push(`status comment not ${existing != null ? 'updated' : 'posted'}: ${first(e)}`);
     return { posted: null, deleted, notes };

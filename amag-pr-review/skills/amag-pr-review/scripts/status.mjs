@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findAccountId, findCreds, makeClient } from './bb.mjs';
+import { randomDesign } from './cats.mjs';
 import { PROGRESS_STATES, progress, readModel } from './comment.mjs';
 import { nativePath } from './env.mjs';
 
@@ -27,10 +28,11 @@ export async function setStatus(w, state, { bb = null, model = readModel } = {})
   const cur = loadStatus(w);
   if (cur?.id == null) return { skipped: 'no status comment' };
   if (cur.state === state) return { id: cur.id, state, unchanged: true };
+  const design = cur.design ?? randomDesign();
   try {
     const { ws, repo, id } = repos.pr;
-    await (bb ?? defaultBb()).edit(ws, repo, id, cur.id, progress({ model: model(), state }));
-    saveStatus(w, { id: cur.id, state });
+    await (bb ?? defaultBb()).edit(ws, repo, id, cur.id, progress({ model: model(), state, design }));
+    saveStatus(w, { id: cur.id, state, design });
     return { id: cur.id, state, from: cur.state };
   } catch (e) {
     return { id: cur.id, state: cur.state, note: `status comment not set to ${state}: ${String(e.message ?? e).split('\n')[0]}` };

@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { areaOf, header, footer, formatComment, parseHeader, isOurs, stripHeader, styleIssues, followup, readModel, progress, isProgress, isStatusCat, PROGRESS_STATES, statusOf } from '../comment.mjs';
+import { areaOf, header, footer, formatComment, parseHeader, isOurs, stripHeader, styleIssues, followup, readModel, progress, isProgress, isStatusCat, catDesign, PROGRESS_STATES, statusOf } from '../comment.mjs';
+import { DESIGN_KEYS } from '../cats.mjs';
 
 const script = fileURLToPath(new URL('../comment.mjs', import.meta.url));
 const FOOT = '\n\n_AI review · Opus 5.5_';
@@ -148,11 +149,20 @@ test('a disputed reply opens with "Still a problem", text from stdin', () => {
 
 test('the status cat sits in a code block above the footer, one face and caption per state', () => {
   assert.equal(progress({ model: 'Opus 5.5' }),
-    '```\n  /\\_/\\\n ( o_o )    REVIEWING YOUR PR...\n /     \\\n(___|___)~~~\n```' + FOOT);
-  assert.match(progress({ model: 'm', state: 'waiting' }), /\( -_- \)  z\n \/     \\    AWAITING CHANGES\.\.\./);
-  assert.match(progress({ model: 'm', state: 'merged' }), /\( \^w\^ \)    PURRFECT\. ALL MERGED!/);
+    '```\n  /\\_/\\\n ( o_o )    Reviewing your PR...\n /     \\\n(___|___)~~~\n```' + FOOT);
+  assert.match(progress({ model: 'm', state: 'waiting', design: 'pocket' }), /\n \( -   - \)   Waiting for changes\.\.\.\n=\(   \.   \)=\n/);
+  assert.match(progress({ model: 'm', state: 'merged', design: 'mascot' }), /\| Purrfect\. All merged!    \|/);
   assert.equal(new Set(PROGRESS_STATES.map(state => progress({ model: 'm', state }))).size, PROGRESS_STATES.length);
   assert.throws(() => progress({ model: 'm', state: 'asleep' }), /unknown progress state "asleep"/);
+  assert.throws(() => progress({ model: 'm', design: 'dog' }), /unknown cat design "dog"/);
+});
+
+test('catDesign names the design a posted cat was drawn from, and null for one it can\'t place', () => {
+  for (const design of DESIGN_KEYS) assert.equal(catDesign(progress({ model: 'Opus 5.5', state: 'changes', design })), design);
+  const retired = '```\n  /\\_/\\\n ( o_o )    REVIEWING YOUR PR...\n /     \\\n(___|___)~~~\n```' + FOOT;
+  assert.equal(isStatusCat(retired), true);
+  assert.equal(catDesign(retired), null);
+  assert.equal(catDesign('not a cat'), null);
 });
 
 test('every status cat is recognised as the notice, the old notices too, and never as a finding', () => {

@@ -208,7 +208,7 @@ test('cleanupWork: log, status cat, xrepo, worktree, then $W, carrying on past a
   const seen = [];
   const r = await cleanupWork(w, {
     runlog: (dir, args) => { seen.push(['log', ...args]); return 'logged'; },
-    bb: { edit: async (ws, repo, id, cid, body) => { seen.push(['edit', ws, repo, id, cid, /SOMETHING WENT WRONG/.test(body)]); throw new Error('HTTP 404'); } },
+    bb: { edit: async (ws, repo, id, cid, body) => { seen.push(['edit', ws, repo, id, cid, /Something went wrong./.test(body)]); throw new Error('HTTP 404'); } },
     xrepo: () => { seen.push(['xrepo']); return []; },
     git: args => { seen.push(['git', ...args]); if (args[3] === 'remove') throw new Error('not a worktree'); return ''; },
   });

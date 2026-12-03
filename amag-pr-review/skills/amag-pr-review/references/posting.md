@@ -20,21 +20,27 @@ of the retired statuses (`critical`, `blocking`, `suggestion`, `nit`, `info`); a
 ours. A header or opening without our footer is not.
 ## Status cat
 
-One general comment per PR (`comment.mjs progress <state>`): an ASCII cat in a code block, then the
-footer. It isn't a finding, and `split-comments` keeps it out of both comment lists. It stays up
-between reviews; `$W/progress.json` holds its id and state for the run. The newest cat is the
-PR's; older cats and the retired `⏳ **Review in progress**` notice are deleted when a review starts.
+One general comment per PR (`comment.mjs progress <state> [<design>]`): an ASCII cat in a code
+block, then the footer. It isn't a finding, and `split-comments` keeps it out of both comment lists.
+It stays up between reviews; `$W/progress.json` holds its id, state and design for the run. The
+newest cat is the PR's; older cats and the retired `⏳ **Review in progress**` notice are deleted
+when a review starts.
 
-| State | Caption | Set by |
-|---|---|---|
-| `reviewing` | REVIEWING YOUR PR... | `prepare.mjs progress`, first review |
-| `again` | LET'S TAKE ANOTHER LOOK. | `prepare.mjs progress`, the PR already has a cat or a review |
-| `waiting` | AWAITING CHANGES... | `incremental.mjs scope` with no new code; `apply-decision` requesting changes on such a run |
-| `issues` | I FOUND A FEW THINGS. | `pick.mjs build`, open findings if everything were posted |
-| `changes` | A FEW CHANGES NEEDED. | `post.mjs apply-decision`, request changes |
-| `approved` | LOOKING GOOD! | `post.mjs apply-decision`, approve; cleanup after a low-level review with nothing open |
-| `failed` | SOMETHING WENT WRONG. | cleanup, after a tooling problem or a run that never reached the table |
-| `merged` | PURRFECT. ALL MERGED! | `prepare.mjs progress` on a merged PR that has a cat, unless `--dry-run` was asked for |
+The design is picked at random from `scripts/cats.txt` when a PR's cat is first posted, and later
+runs recognise it from the posted art, so a PR keeps one cat whose face changes with the state. A
+cat no design matches (hand-edited, or from a retired design) is redrawn as a new random one. To add
+a design, follow the placeholder note at the top of `cats.txt`; `test/cats.test.mjs` checks it.
+
+| State | Face | Caption | Set by |
+|---|---|---|---|
+| `reviewing` | `o w` | Reviewing your PR... | `prepare.mjs progress`, first review |
+| `again` | `O w` | Let's take another look. | `prepare.mjs progress`, the PR already has a cat or a review |
+| `waiting` | `- .` | Waiting for changes... | `incremental.mjs scope` with no new code; `apply-decision` requesting changes on such a run |
+| `issues` | `O o` | Found a few things! | `pick.mjs build`, open findings if everything were posted |
+| `changes` | `u ~` | A few changes, please. | `post.mjs apply-decision`, request changes |
+| `approved` | `^ w` | Looking purrfect! | `post.mjs apply-decision`, approve; cleanup after a low-level review with nothing open |
+| `failed` | `@ o` | Something went wrong. | cleanup, after a tooling problem or a run that never reached the table |
+| `merged` | `* w` | Purrfect. All merged! | `prepare.mjs progress` on a merged PR that has a cat, unless `--dry-run` was asked for |
 
 A "no" to the decision, or no answer, leaves the cat the table set.
 

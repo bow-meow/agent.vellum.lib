@@ -19,12 +19,12 @@ const fakeBb = (fail = null) => {
 const opts = bb => ({ bb, model: () => 'Opus 5.5' });
 
 test('setStatus edits the cat to the new state and records it', async () => {
-  const w = work(PR, { id: 42, state: 'reviewing' });
+  const w = work(PR, { id: 42, state: 'reviewing', design: 'pocket' });
   const bb = fakeBb();
   assert.deepEqual(await setStatus(w, 'issues', opts(bb)), { id: 42, state: 'issues', from: 'reviewing' });
   assert.deepEqual(bb.log.map(l => l.slice(0, 4)), [['ws', 'repo', 7, 42]]);
-  assert.match(bb.log[0][4], /I FOUND A FEW THINGS\.[\s\S]*_AI review · Opus 5\.5_$/);
-  assert.deepEqual(JSON.parse(readFileSync(join(w, 'progress.json'), 'utf8')), { id: 42, state: 'issues' });
+  assert.match(bb.log[0][4], /\( O   O \)   Found a few things![\s\S]*_AI review · Opus 5\.5_$/);
+  assert.deepEqual(JSON.parse(readFileSync(join(w, 'progress.json'), 'utf8')), { id: 42, state: 'issues', design: 'pocket' });
   assert.equal((await setStatus(w, 'issues', opts(bb))).unchanged, true);
   assert.equal(bb.log.length, 1);
 });
