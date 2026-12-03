@@ -1,7 +1,7 @@
 # PR mode: the user chooses what to post
 
-Read from SKILL.md step 7. None of it runs on a dry run. The in-progress notice is the only thing
-posted without asking; it stays up until cleanup.
+Read from SKILL.md step 7. None of it runs on a dry run. The status cat is the only thing posted
+without asking; `apply-decision` and cleanup move it on, so don't edit it by hand.
 
 `pick.mjs build` has numbered everything that would write to the PR and ended its output with the
 question. We write only when we disagree: agreeing with the author, whether their fix holds or their

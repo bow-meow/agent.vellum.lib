@@ -7,7 +7,8 @@ import { inScope, parseDiff, placeAnchor } from './anchors.mjs';
 import { SEVERITIES } from './comment.mjs';
 import { findingsFile, repoState } from './local-findings.mjs';
 import { nativePath } from './env.mjs';
-import { decision, everythingPosted, oneLine, readJson, reviewProblems, saveJson } from './post.mjs';
+import { decision, everythingPosted, loadPicks, oneLine, openFindings, readJson, reviewProblems, saveJson } from './post.mjs';
+import { scopeEmpty, setStatus } from './status.mjs';
 
 const rank = sev => { const i = SEVERITIES.indexOf(sev); return i < 0 ? SEVERITIES.length : i; };
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -273,5 +274,13 @@ if (invoked === fileURLToPath(import.meta.url).toLowerCase()) {
   try {
     const mode = readJson(join(w, 'repos.json'), null)?.mode;
     process.stdout.write((local || mode === 'local' ? buildLocal(w) : buildPr(w)) + '\n');
+    if (!local && mode === 'pr') {
+      const { items, stillOpen } = loadPicks(w);
+      // A re-review with no new code stays asleep: whatever is open was already waiting on the author.
+      if (!scopeEmpty(w) && openFindings({ items, stillOpen, outcome: everythingPosted(items) }) > 0) {
+        const s = await setStatus(w, 'issues');
+        if (s.note) process.stdout.write(`${s.note}\n`);
+      }
+    }
   } catch (e) { console.error(`pick.mjs: ${e.message}`); process.exit(1); }
 }

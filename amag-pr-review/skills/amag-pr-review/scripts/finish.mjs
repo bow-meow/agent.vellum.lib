@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { stripHeader } from './comment.mjs';
 import { nativePath } from './env.mjs';
 import { levelOf } from './levels.mjs';
-import { defaultBb, loadOutcome, loadPicks, oneLine, readJson, reviewProblems } from './post.mjs';
+import { decideFor, loadOutcome, loadPicks, oneLine, readJson, reviewProblems } from './post.mjs';
 import { fingerprint, saveState, statePath } from './state.mjs';
+import { loadStatus, setStatus } from './status.mjs';
 import { cleanup as xrepoCleanup } from './xrepo.mjs';
 
 const latestReplyId = replies => (replies ?? []).reduce((a, r) => (a == null || Number(r.id) > a ? Number(r.id) : a), null);
@@ -136,9 +137,15 @@ export function runlogArgs(repos, outcome, picks = { items: [] }) {
   return [`${ws}-${repo}-PR${id}`, '--pr', `${ws}/${repo}/${id}`, ...(head ? ['--head', head] : []), ...flags];
 }
 
-export function progressId(envText) {
-  const m = String(envText ?? '').match(/^PROGRESS_ID='?(\d+)'?\s*$/m);
-  return m ? Number(m[1]) : null;
+// The cat's last state for this run, or null to leave it: a "no" or no answer leaves what the table showed.
+export function finalState(w, { decide = decideFor } = {}) {
+  const repos = readJson(join(w, 'repos.json'), null);
+  const cur = loadStatus(w)?.state;
+  if (repos?.mode !== 'pr' || repos.dryRun || !cur) return null;
+  if (reviewProblems(w).length || loadOutcome(w).some(o => o.result === 'failed')) return 'failed';
+  if (!existsSync(join(w, 'picks.json'))) return cur === 'reviewing' || cur === 'again' ? 'failed' : null;
+  // With no tooling problem left, a hold is a low-level review with nothing open.
+  return decide(w).action === 'hold' && (cur === 'reviewing' || cur === 'again') ? 'approved' : null;
 }
 
 const SCRIPTS = dirname(fileURLToPath(import.meta.url));
@@ -154,8 +161,12 @@ export async function cleanupWork(w, { runlog = defaultRunlog, bb = null, git = 
   const step = async (name, fn) => { try { steps[name] = await fn(); } catch (e) { errors.push(`${name}: ${String(e.message ?? e).split('\n')[0]}`); } };
   if (repos) await step('log', () => runlog(w, runlogArgs(repos, loadOutcome(w), loadPicks(w))));
   if (repos?.mode === 'pr') {
-    const pid = progressId(existsSync(join(w, 'env.sh')) ? readFileSync(join(w, 'env.sh'), 'utf8') : '');
-    if (pid != null) await step('progress', async () => { await (bb ?? defaultBb()).remove(repos.pr.ws, repos.pr.repo, repos.pr.id, pid); return pid; });
+    const state = finalState(w);
+    if (state) await step('status', async () => {
+      const r = await setStatus(w, state, bb ? { bb } : {});
+      if (r.note) throw new Error(r.note);
+      return r.state;
+    });
   }
   await step('xrepo', () => xrepo(w));
   const r = repos?.mode === 'pr' ? repos.repos?.[0] : null;
@@ -176,7 +187,7 @@ if (invoked === fileURLToPath(import.meta.url).toLowerCase()) {
   const [cmd, wArg] = process.argv.slice(2);
   if (!['state', 'cleanup'].includes(cmd) || !wArg) {
     console.error('usage: finish.mjs state <W>     build $W/state.json and save it (or {skipped, why})\n'
-      + '       finish.mjs cleanup <W>   run log, progress notice, xrepo worktrees, PR worktree, $W');
+      + '       finish.mjs cleanup <W>   run log, final status cat, xrepo worktrees, PR worktree, $W');
     process.exit(2);
   }
   const w = nativePath(wArg);

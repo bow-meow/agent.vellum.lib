@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { areaOf, header, footer, formatComment, parseHeader, isOurs, stripHeader, styleIssues, followup, readModel, progress, isProgress, localTimestamp, statusOf } from '../comment.mjs';
+import { areaOf, header, footer, formatComment, parseHeader, isOurs, stripHeader, styleIssues, followup, readModel, progress, isProgress, isStatusCat, PROGRESS_STATES, statusOf } from '../comment.mjs';
 
 const script = fileURLToPath(new URL('../comment.mjs', import.meta.url));
 const FOOT = '\n\n_AI review · Opus 5.5_';
@@ -146,26 +146,25 @@ test('a disputed reply opens with "Still a problem", text from stdin', () => {
   assert.match(out, /^\*\*Still a problem:\*\* It still `throws` at L9\.\n\n_AI review · .+_$/);
 });
 
-test('progress notice says when the review started, with the same footer', () => {
-  const at = new Date(2026, 9, 2, 9, 5);
-  const body = progress({ model: 'Opus 5.5', at });
-  assert.equal(body, `⏳ **Review in progress**\n\nStarted ${localTimestamp(at)}. Findings will follow as inline comments.` + FOOT);
-  assert.match(localTimestamp(at), /^2026-10-02 09:05 UTC[+-]\d\d:\d\d$/);
+test('the status cat sits in a code block above the footer, one face and caption per state', () => {
+  assert.equal(progress({ model: 'Opus 5.5' }),
+    '```\n  /\\_/\\\n ( o_o )    REVIEWING YOUR PR...\n /     \\\n(___|___)~~~\n```' + FOOT);
+  assert.match(progress({ model: 'm', state: 'waiting' }), /\( -_- \)  z\n \/     \\    AWAITING CHANGES\.\.\./);
+  assert.match(progress({ model: 'm', state: 'merged' }), /\( \^w\^ \)    PURRFECT\. ALL MERGED!/);
+  assert.equal(new Set(PROGRESS_STATES.map(state => progress({ model: 'm', state }))).size, PROGRESS_STATES.length);
+  assert.throws(() => progress({ model: 'm', state: 'asleep' }), /unknown progress state "asleep"/);
 });
 
-test('progress notice carries the joke on one line of its own, and is still the notice', () => {
-  const at = new Date(2026, 9, 2, 9, 5);
-  const body = progress({ model: 'Opus 5.5', at, joke: '  The diff walked into a bar.\nThe bar had merge conflicts. ' });
-  assert.equal(body, `⏳ **Review in progress**\n\nStarted ${localTimestamp(at)}. Findings will follow as inline comments.`
-    + '\n\n🃏 The diff walked into a bar. The bar had merge conflicts.' + FOOT);
-  assert.equal(isProgress(body), true);
-  assert.equal(progress({ model: 'Opus 5.5', at, joke: ' \n ' }), progress({ model: 'Opus 5.5', at }));
-});
-
-test('progress notice is recognised as the notice, the old one too, and never as a finding', () => {
-  const body = progress({ model: 'Opus 5.5' });
-  assert.equal(isProgress(body), true);
+test('every status cat is recognised as the notice, the old notices too, and never as a finding', () => {
+  for (const state of PROGRESS_STATES) {
+    const body = progress({ model: 'Opus 5.5', state });
+    assert.equal(isStatusCat(body), true, state);
+    assert.equal(isProgress(body), true, state);
+    assert.equal(isOurs(body), false, state);
+  }
+  const legacy = '⏳ **Review in progress**\n\nStarted.\n\n_AI review · m_';
+  assert.equal(isStatusCat(legacy), false);
+  assert.equal(isProgress(legacy), true);
   assert.equal(isProgress('⏳ **review in progress** · 🤖 AI:Opus 5.5\n\nStarted 2026-10-02 09:05 UTC+01:00.'), true);
-  assert.equal(isOurs(body), false);
   assert.equal(isProgress(formatComment({ status: 'note', model: 'Opus 5.5', issue: 'x' })), false);
 });

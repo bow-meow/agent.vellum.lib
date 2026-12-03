@@ -115,8 +115,8 @@ const USAGE = `usage:
   bb.mjs me
   bb.mjs diff <ws> <repo> <pr>
   bb.mjs comment <ws> <repo> <pr> <path> <new|old> <line>   (body on stdin)
-  bb.mjs general <ws> <repo> <pr>                            (body on stdin; the in-progress notice only)
-  bb.mjs delete <ws> <repo> <pr> <comment_id>                (the in-progress notice only)
+  bb.mjs general <ws> <repo> <pr>                            (body on stdin; the status cat only)
+  bb.mjs delete <ws> <repo> <pr> <comment_id>                (stale status notices only)
   bb.mjs reply <ws> <repo> <pr> <parent_comment_id>          (body on stdin)
   bb.mjs edit <ws> <repo> <pr> <comment_id>                  (new body on stdin; our own comments only)
   bb.mjs resolve|reopen <ws> <repo> <pr> <comment_id>

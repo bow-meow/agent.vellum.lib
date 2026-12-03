@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildState, claimOf, cleanupWork, progressId, runlogArgs, stateFor, unanswered } from '../finish.mjs';
+import { buildState, claimOf, cleanupWork, finalState, runlogArgs, stateFor, unanswered } from '../finish.mjs';
 import { flipItem } from '../post.mjs';
 
 const it = (n, group, kind, fields = {}) => ({ n, group, kind, origKind: null, findingId: null, commentId: null, parentId: null, path: 'a.cs',
@@ -172,28 +172,50 @@ test('runlogArgs: ids by finding or c<comment_id>, flags only when non-empty', (
   assert.deepEqual(runlogArgs({ mode: 'local', ticketKey: 'SYM-1' }, []), ['local-SYM-1', '--mode', 'local', '--ticket', 'SYM-1']);
 });
 
-test('progressId reads the quoted id env.sh got appended', () => {
-  assert.equal(progressId("S='/s'\nPROGRESS_ID='4242'\n"), 4242);
-  assert.equal(progressId('PROGRESS_ID=17'), 17);
-  assert.equal(progressId("S='/s'\n"), null);
-});
-
-test('cleanupWork: log, progress notice, xrepo, worktree, then $W, carrying on past a failed step', async () => {
+test('finalState: failed when the run never reached the table or hit a tooling problem', () => {
   const { w, put } = work();
   put('repos.json', prRepos());
-  put('env.sh', "W='/w'\nPROGRESS_ID='4242'\n");
+  assert.equal(finalState(w), null);
+  put('progress.json', { id: 1, state: 'reviewing' });
+  assert.equal(finalState(w), 'failed');
+  put('progress.json', { id: 1, state: 'waiting' });
+  assert.equal(finalState(w), null);
+  put('picks.json', { items: [] });
+  put('verify.failed', '');
+  assert.equal(finalState(w), 'failed');
+  put('repos.json', prRepos({ dryRun: true }));
+  assert.equal(finalState(w), null);
+});
+
+test('finalState: a low-level hold with nothing open looks good; a "no" leaves the table\'s cat', () => {
+  const { w, put } = work();
+  put('repos.json', prRepos());
+  put('picks.json', { items: [] });
+  put('progress.json', { id: 1, state: 'reviewing' });
+  assert.equal(finalState(w, { decide: () => ({ action: 'hold' }) }), 'approved');
+  assert.equal(finalState(w, { decide: () => ({ action: 'approve' }) }), null);
+  put('progress.json', { id: 1, state: 'issues' });
+  assert.equal(finalState(w, { decide: () => ({ action: 'request-changes' }) }), null);
+  put('outcome.json', [{ n: 1, result: 'failed' }]);
+  assert.equal(finalState(w), 'failed');
+});
+
+test('cleanupWork: log, status cat, xrepo, worktree, then $W, carrying on past a failed step', async () => {
+  const { w, put } = work();
+  put('repos.json', prRepos());
+  put('progress.json', { id: 4242, state: 'reviewing' });
   put('outcome.json', [{ n: 1, findingId: 'f1', result: 'posted', postedId: 9 }]);
   const seen = [];
   const r = await cleanupWork(w, {
     runlog: (dir, args) => { seen.push(['log', ...args]); return 'logged'; },
-    bb: { remove: async (...a) => { seen.push(['remove', ...a]); throw new Error('HTTP 404'); } },
+    bb: { edit: async (ws, repo, id, cid, body) => { seen.push(['edit', ws, repo, id, cid, /SOMETHING WENT WRONG/.test(body)]); throw new Error('HTTP 404'); } },
     xrepo: () => { seen.push(['xrepo']); return []; },
     git: args => { seen.push(['git', ...args]); if (args[3] === 'remove') throw new Error('not a worktree'); return ''; },
   });
   assert.deepEqual(seen[0], ['log', 'ws-repo-PR7', '--pr', 'ws/repo/7', '--head', 'HEAD1', '--posted', 'f1', '--comments', 'f1=9']);
-  assert.deepEqual(seen[1], ['remove', 'ws', 'repo', 7, 4242]);
+  assert.deepEqual(seen[1], ['edit', 'ws', 'repo', 7, 4242, true]);
   assert.deepEqual(seen.slice(2).map(s => s.slice(0, 4).join(' ')).map(s => s.replace(/\\/g, '/')), ['xrepo', 'git -C /nowhere/clone worktree', 'git -C /nowhere/clone worktree']);
-  assert.deepEqual(r.errors, ['progress: HTTP 404']);
+  assert.deepEqual(r.errors, ['status: status comment not set to failed: HTTP 404']);
   assert.equal(existsSync(w), false);
 });
 

@@ -141,36 +141,42 @@ export function followup(kind, { model, line, text }) {
   throw new Error(`unknown followup "${kind}"`);
 }
 
-// Not a finding: posted when a review starts and deleted at cleanup, so it never needs a status.
-// The second form is the notice from before the footer, which a crashed run may have left behind.
+// Not a finding: one comment per PR whose cat each review step edits, so it never needs a finding status.
+// The other two forms are the notices that were deleted at cleanup; a crashed run may have left one behind.
+const CAT_RE = /^\s*```\n {2}\/\\_\/\\[^\n]*\n[\s\S]*?\n```\s*\n\s*_AI review · [^_\n]+_\s*$/;
 const PROGRESS_RE = /^\s*⏳ \*\*Review in progress\*\*[ \t]*\n[\s\S]*\n[ \t]*_AI review · [^_\n]+_\s*$|^\s*⏳ \*\*review in progress\*\* · 🤖 AI:/;
 
-export function localTimestamp(d = new Date()) {
-  const pad = n => String(n).padStart(2, '0');
-  const off = -d.getTimezoneOffset();
-  const zone = `UTC${off < 0 ? '-' : '+'}${pad(Math.floor(Math.abs(off) / 60))}:${pad(Math.abs(off) % 60)}`;
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())} ${zone}`;
+const cat = (face, caption) => ['  /\\_/\\', ` ( ${face} )    ${caption}`, ' /     \\', '(___|___)~~~'];
+const CATS = {
+  reviewing: cat('o_o', 'REVIEWING YOUR PR...'),
+  again: cat('O_O', "LET'S TAKE ANOTHER LOOK."),
+  issues: cat('o.O', 'I FOUND A FEW THINGS.'),
+  changes: cat('-.-', 'A FEW CHANGES NEEDED.'),
+  waiting: ['  /\\_/\\     z Z', ' ( -_- )  z', ' /     \\    AWAITING CHANGES...', '(___|___)~~~'],
+  approved: cat('^_^', 'LOOKING GOOD!'),
+  failed: cat('@_@', 'SOMETHING WENT WRONG.'),
+  merged: cat('^w^', 'PURRFECT. ALL MERGED!'),
+};
+export const PROGRESS_STATES = Object.keys(CATS);
+
+// Bitbucket's markdown drops leading spaces outside a code block, which would flatten the cat.
+export function progress({ model, state = 'reviewing' }) {
+  if (!CATS[state]) throw new Error(`unknown progress state "${state}"; one of ${PROGRESS_STATES.join(', ')}`);
+  return ['```', ...CATS[state], '```', '', footer(model)].join('\n');
 }
 
-export function progress({ model, at = new Date(), joke = '' }) {
-  const j = String(joke ?? '').trim().replace(/\s*\n\s*/g, ' ');
-  const started = `Started ${localTimestamp(at)}. Findings will follow as inline comments.`;
-  return `⏳ **Review in progress**\n\n${started}${j ? `\n\n🃏 ${j}` : ''}\n\n${footer(model)}`;
-}
-
-export const isProgress = text => PROGRESS_RE.test(String(text ?? ''));
+export const isStatusCat = text => CAT_RE.test(String(text ?? ''));
+export const isProgress = text => isStatusCat(text) || PROGRESS_RE.test(String(text ?? ''));
 
 const invoked = process.argv[1] && resolve(process.argv[1]).toLowerCase();
 if (invoked === fileURLToPath(import.meta.url).toLowerCase()) {
   const [cmd, kind, a] = process.argv.slice(2);
   const usage = 'usage: comment.mjs followup still-applies|needs-reply <line>'
-    + ' | comment.mjs followup disputed   (reply text on stdin) | comment.mjs progress [joke-file]';
+    + ' | comment.mjs followup disputed   (reply text on stdin) | comment.mjs progress [<state>]';
   const model = readModel();
   if (cmd === 'progress') {
-    // A missing joke file only loses the joke: the notice still goes up.
-    let joke = '';
-    try { if (kind) joke = readFileSync(kind, 'utf8'); } catch { }
-    process.stdout.write(progress({ model, joke }));
+    try { process.stdout.write(progress({ model, state: kind })); }
+    catch (e) { console.error(`${e.message}\n${usage}`); process.exit(2); }
     process.exit(0);
   }
   if (cmd !== 'followup' || !kind) { console.error(usage); process.exit(2); }

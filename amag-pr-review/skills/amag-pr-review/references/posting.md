@@ -18,8 +18,25 @@ Comments posted before this layout used a dot header (`🔵 **note**`), a
 `🤖 AI:<model>` header, a `[status, AI:model]` prefix, a plain `**status** · AI:model` header, or one
 of the retired statuses (`critical`, `blocking`, `suggestion`, `nit`, `info`); all are recognised as
 ours. A header or opening without our footer is not.
-The in-progress notice (`comment.mjs progress`) is `⏳ **Review in progress**`, a start timestamp, a
-`🃏` joke line when SKILL.md step 2 wrote one, and the footer; it isn't a finding, and `split-comments` keeps it out of both comment lists.
+## Status cat
+
+One general comment per PR (`comment.mjs progress <state>`): an ASCII cat in a code block, then the
+footer. It isn't a finding, and `split-comments` keeps it out of both comment lists. It stays up
+between reviews; `$W/progress.json` holds its id and state for the run. The newest cat is the
+PR's; older cats and the retired `⏳ **Review in progress**` notice are deleted when a review starts.
+
+| State | Caption | Set by |
+|---|---|---|
+| `reviewing` | REVIEWING YOUR PR... | `prepare.mjs progress`, first review |
+| `again` | LET'S TAKE ANOTHER LOOK. | `prepare.mjs progress`, the PR already has a cat or a review |
+| `waiting` | AWAITING CHANGES... | `incremental.mjs scope` with no new code; `apply-decision` requesting changes on such a run |
+| `issues` | I FOUND A FEW THINGS. | `pick.mjs build`, open findings if everything were posted |
+| `changes` | A FEW CHANGES NEEDED. | `post.mjs apply-decision`, request changes |
+| `approved` | LOOKING GOOD! | `post.mjs apply-decision`, approve; cleanup after a low-level review with nothing open |
+| `failed` | SOMETHING WENT WRONG. | cleanup, after a tooling problem or a run that never reached the table |
+| `merged` | PURRFECT. ALL MERGED! | `prepare.mjs progress` on a merged PR that has a cat, unless `--dry-run` was asked for |
+
+A "no" to the decision, or no answer, leaves the cat the table set.
 
 ## Header
 

@@ -233,36 +233,68 @@ test('preparePr stops with the message when Bitbucket rejects /user', async () =
     e => e instanceof UserError && /401/.test(e.message));
 });
 
-test('postProgress deletes stale notices, posts the joke notice and records PROGRESS_ID', async () => {
+const withEdit = bb => ({ ...bb, edit: async (ws, repo, id, cid, body) => { bb.log.push(['edit', cid, body]); } });
+const progressWork = ({ repos = {}, split = {}, files = {} } = {}) => {
   const w = tmp('prep-w-');
-  writeFileSync(join(w, 'repos.json'), JSON.stringify({ dryRun: false, pr: { ws: 'ws', repo: 'repo', id: 7 } }));
-  writeFileSync(join(w, 'split-comments.json'), JSON.stringify({ staleProgress: [3, 4] }));
-  writeFileSync(join(w, 'joke.txt'), 'A short joke.\n');
-  writeFileSync(join(w, 'env.sh'), "W='x'\n");
-  const bb = fakeBb();
+  writeFileSync(join(w, 'repos.json'), JSON.stringify({ dryRun: false, pr: { ws: 'ws', repo: 'repo', id: 7, state: 'OPEN' }, ...repos }));
+  writeFileSync(join(w, 'split-comments.json'), JSON.stringify(split));
+  for (const [f, v] of Object.entries(files)) writeFileSync(join(w, f), JSON.stringify(v));
+  return w;
+};
+
+test('postProgress deletes stale notices, posts the reviewing cat and records it in progress.json', async () => {
+  const w = progressWork({ split: { staleProgress: [3, 4], status: null } });
+  const bb = withEdit(fakeBb());
   const out = await postProgress(w, { bb, model: () => 'm' });
   assert.equal(out.posted, 99);
+  assert.equal(out.state, 'reviewing');
   assert.deepEqual(out.deleted, [3, 4]);
-  assert.match(read(w, 'env.sh'), /^PROGRESS_ID='99'$/m);
+  assert.deepEqual(json(w, 'progress.json'), { id: 99, state: 'reviewing' });
   const body = bb.log.find(([k]) => k === 'general')[4];
-  assert.match(body, /Review in progress[\s\S]*🃏 A short joke\./);
+  assert.match(body, /REVIEWING YOUR PR/);
   assert.equal(read(w, 'body-progress.txt'), body);
 });
 
+test('postProgress edits the PR\'s existing cat to "again" instead of posting another', async () => {
+  const w = progressWork({ split: { staleProgress: [], status: 42 } });
+  const bb = withEdit(fakeBb());
+  const out = await postProgress(w, { bb, model: () => 'm' });
+  assert.deepEqual([out.posted, out.state], [42, 'again']);
+  assert.equal(bb.log.some(([k]) => k === 'general'), false);
+  assert.match(bb.log.find(([k]) => k === 'edit')[2], /LET'S TAKE ANOTHER LOOK/);
+  assert.deepEqual(json(w, 'progress.json'), { id: 42, state: 'again' });
+
+  const prev = progressWork({ files: { 'state-prev.json': { reviewedCommit: 'abc' } } });
+  assert.equal((await postProgress(prev, { bb: withEdit(fakeBb()), model: () => 'm' })).state, 'again');
+});
+
 test('postProgress: a failed post is a note, and a dry run posts nothing', async () => {
-  const w = tmp('prep-w-');
-  writeFileSync(join(w, 'repos.json'), JSON.stringify({ dryRun: false, pr: { ws: 'ws', repo: 'repo', id: 7 } }));
-  writeFileSync(join(w, 'env.sh'), '');
+  const w = progressWork();
   const bb = { ...fakeBb(), general: async () => { throw new Error('HTTP 500 x\nbody'); } };
   const out = await postProgress(w, { bb, model: () => 'm' });
   assert.equal(out.posted, null);
-  assert.deepEqual(out.notes, ['in-progress notice not posted: HTTP 500 x']);
-  assert.equal(read(w, 'env.sh'), '');
+  assert.deepEqual(out.notes, ['status comment not posted: HTTP 500 x']);
+  assert.equal(existsSync(join(w, 'progress.json')), false);
 
-  writeFileSync(join(w, 'repos.json'), JSON.stringify({ dryRun: true, pr: { ws: 'ws', repo: 'repo', id: 7 } }));
-  const quiet = fakeBb();
-  assert.equal((await postProgress(w, { bb: quiet, model: () => 'm' })).skipped, 'dryRun');
+  const quiet = withEdit(fakeBb());
+  const dry = progressWork({ repos: { dryRun: true }, split: { status: 42 } });
+  assert.equal((await postProgress(dry, { bb: quiet, model: () => 'm' })).skipped, 'dryRun');
   assert.equal(quiet.log.length, 0);
+});
+
+test('postProgress on a merged PR turns its cat to merged, unless the dry run was asked for or there is no cat', async () => {
+  const merged = { dryRun: true, pr: { ws: 'ws', repo: 'repo', id: 7, state: 'MERGED' } };
+  const bb = withEdit(fakeBb());
+  const out = await postProgress(progressWork({ repos: merged, split: { status: 42 } }), { bb, model: () => 'm' });
+  assert.deepEqual([out.posted, out.state], [42, 'merged']);
+  assert.match(bb.log.find(([k]) => k === 'edit')[2], /PURRFECT\. ALL MERGED!/);
+
+  for (const [repos, split] of [[{ ...merged, requestedDryRun: true }, { status: 42 }], [merged, { status: null }],
+    [{ ...merged, pr: { ...merged.pr, state: 'DECLINED' } }, { status: 42 }], [{ ...merged, pr: { ...merged.pr, mine: true } }, { status: 42 }]]) {
+    const quiet = withEdit(fakeBb());
+    assert.equal((await postProgress(progressWork({ repos, split }), { bb: quiet, model: () => 'm' })).skipped, 'dryRun');
+    assert.equal(quiet.log.length, 0);
+  }
 });
 
 function ticketFixture() {

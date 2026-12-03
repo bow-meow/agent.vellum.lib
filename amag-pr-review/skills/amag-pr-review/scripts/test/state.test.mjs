@@ -4,6 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fingerprint, locateFingerprint, statePath, loadState, saveState, splitComments } from '../state.mjs';
+import { progress } from '../comment.mjs';
 
 const text = ['a', 'b', 'c', 'target', 'e', 'f', 'g'].join('\n');
 
@@ -87,4 +88,21 @@ test('splitComments sets aside our in-progress notice instead of treating it as 
   assert.deepEqual(progress, [1]);
   assert.deepEqual(ours, []);
   assert.deepEqual(others.map(c => c.id), [2]);
+});
+
+test('splitComments keeps our newest status cat as the status comment and lists the other notices as stale', () => {
+  const cat = progress({ model: 'Opus 5.5', state: 'changes' });
+  const legacy = '⏳ **Review in progress**\n\nStarted.\n\n_AI review · m_';
+  const values = [
+    { id: 4, user: { account_id: 'me' }, content: { raw: cat } },
+    { id: 9, user: { account_id: 'me' }, content: { raw: cat } },
+    { id: 6, user: { account_id: 'me' }, content: { raw: cat } },
+    { id: 7, user: { account_id: 'me' }, content: { raw: legacy } },
+    { id: 8, user: { account_id: 'other' }, content: { raw: cat } },
+  ];
+  const { progress: stale, status, others } = splitComments(values, 'me');
+  assert.equal(status, 9);
+  assert.deepEqual(stale.sort((a, b) => a - b), [4, 6, 7]);
+  assert.deepEqual(others.map(c => c.id), [8]);
+  assert.equal(splitComments([], 'me').status, null);
 });

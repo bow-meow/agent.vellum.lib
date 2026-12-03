@@ -10,6 +10,7 @@ import { progress, readModel } from './comment.mjs';
 import { nativePath, posixPath, prEnv, shellQuote } from './env.mjs';
 import { binarySqlPaths, textDiffs } from './sql-index-map.mjs';
 import { loadState, splitComments, statePath } from './state.mjs';
+import { saveStatus } from './status.mjs';
 import { closestBase, repoSlug, resolveTicketDir, ticketKeyOf, ticketRepos } from './ticket-repos.mjs';
 
 export const DEFAULT_AR = '/c/repos/ai-review';
@@ -161,10 +162,10 @@ export async function preparePr({ ws, repo, id, ar = DEFAULT_AR, skill, dryRun =
   writeJson(at('comments.json'), comments);
 
   const authorId = pr.author?.account_id ?? null;
-  const { ours, others, progress: stale } = splitComments(comments.values ?? [], me.account_id, authorId);
+  const { ours, others, progress: stale, status } = splitComments(comments.values ?? [], me.account_id, authorId);
   writeJson(at('comments-ours.json'), ours);
   writeJson(at('comments-others.json'), others);
-  writeJson(at('split-comments.json'), { ours: ours.length, others: others.length, staleProgress: stale });
+  writeJson(at('split-comments.json'), { ours: ours.length, others: others.length, staleProgress: stale, status });
 
   const statePrev = loadState(stateFile(ws, repo, id));
   writeJson(at('state-prev.json'), statePrev);
@@ -209,7 +210,7 @@ export async function preparePr({ ws, repo, id, ar = DEFAULT_AR, skill, dryRun =
   if (mine) notes.push('this is my own PR, so nothing is posted: local mode (review <TICKET>) reviews my own work and pr-respond handles reviewer comments');
 
   const repos = {
-    mode: 'pr', dryRun: why.length > 0, level, context,
+    mode: 'pr', dryRun: why.length > 0, requestedDryRun: dryRun, level, context,
     pr: {
       ws, repo, id, title: pr.title ?? '', state, authorId, mine, myState: myState(pr, me.account_id),
       url: pr.links?.html?.href ?? `https://bitbucket.org/${ws}/${repo}/pull-requests/${id}`,
@@ -226,28 +227,42 @@ export async function preparePr({ ws, repo, id, ar = DEFAULT_AR, skill, dryRun =
 }
 
 export async function postProgress(W, deps = {}) {
-  const { bb, model = () => readModel(), now = new Date() } = deps;
+  const { bb, model = () => readModel() } = deps;
   const w = nativePath(posixPath(W));
   const at = f => join(w, f);
-  const { dryRun, pr } = JSON.parse(readFileSync(at('repos.json'), 'utf8'));
-  if (dryRun) return { posted: null, deleted: [], skipped: 'dryRun', notes: [] };
-  const notes = [], deleted = [];
-  let stale = [];
-  try { stale = JSON.parse(readFileSync(at('split-comments.json'), 'utf8')).staleProgress ?? []; } catch { }
-  for (const cid of stale) {
-    try { await bb.remove(pr.ws, pr.repo, pr.id, cid); deleted.push(cid); }
-    catch (e) { notes.push(`couldn't delete stale progress notice ${cid}: ${e.message.split('\n')[0]}`); }
+  const readOr = (f, fallback) => { try { return JSON.parse(readFileSync(at(f), 'utf8')); } catch { return fallback; } };
+  const { dryRun, requestedDryRun, pr } = JSON.parse(readFileSync(at('repos.json'), 'utf8'));
+  const split = readOr('split-comments.json', {});
+  const existing = split.status ?? null;
+  const first = e => String(e.message ?? e).split('\n')[0];
+  if (dryRun) {
+    // Not open means a dry run, but the cat left by the last review should still say it merged.
+    if (pr.state !== 'MERGED' || existing == null || requestedDryRun || pr.mine)
+      return { posted: null, deleted: [], skipped: 'dryRun', notes: [] };
+    try {
+      await bb.edit(pr.ws, pr.repo, pr.id, existing, progress({ model: model(), state: 'merged' }));
+      return { posted: existing, state: 'merged', deleted: [], notes: [] };
+    } catch (e) {
+      return { posted: null, deleted: [], notes: [`status comment not set to merged: ${first(e)}`] };
+    }
   }
-  let joke = '';
-  try { joke = readFileSync(at('joke.txt'), 'utf8'); } catch { }
-  const body = progress({ model: model(), joke, at: now });
+  const notes = [], deleted = [];
+  for (const cid of split.staleProgress ?? []) {
+    try { await bb.remove(pr.ws, pr.repo, pr.id, cid); deleted.push(cid); }
+    catch (e) { notes.push(`couldn't delete stale progress notice ${cid}: ${first(e)}`); }
+  }
+  const again = existing != null || isIncremental(readOr('state-prev.json', null), readOr('comments-ours.json', []));
+  const state = again ? 'again' : 'reviewing';
+  const body = progress({ model: model(), state });
   writeFileSync(at('body-progress.txt'), body);
   try {
-    const r = await bb.general(pr.ws, pr.repo, pr.id, body);
-    appendFileSync(at('env.sh'), `PROGRESS_ID=${shellQuote(r.id)}\n`);
-    return { posted: r.id, link: r.links?.html?.href ?? null, deleted, notes };
+    const id = existing != null
+      ? (await bb.edit(pr.ws, pr.repo, pr.id, existing, body), existing)
+      : (await bb.general(pr.ws, pr.repo, pr.id, body)).id;
+    saveStatus(w, { id, state });
+    return { posted: id, state, deleted, notes };
   } catch (e) {
-    notes.push(`in-progress notice not posted: ${e.message.split('\n')[0]}`);
+    notes.push(`status comment not ${existing != null ? 'updated' : 'posted'}: ${first(e)}`);
     return { posted: null, deleted, notes };
   }
 }

@@ -10,6 +10,7 @@ import { filterDelta } from './delta.mjs';
 import { nativePath } from './env.mjs';
 import { binarySqlPaths, textDiffs } from './sql-index-map.mjs';
 import { locateFingerprint } from './state.mjs';
+import { setStatus } from './status.mjs';
 
 // Paths in env.sh and repos.json are Git Bash spellings; node and git.exe don't translate "/c/...".
 export function parseEnvSh(text) {
@@ -180,7 +181,9 @@ if (invoked === fileURLToPath(import.meta.url).toLowerCase()) {
     process.exit(2);
   }
   try {
-    console.log(JSON.stringify(cmd === 'prepare' ? runPrepare(W) : runScope(W), null, 2));
+    const out = cmd === 'prepare' ? runPrepare(W) : runScope(W);
+    if (cmd === 'scope' && out.empty) out.status = await setStatus(nativePath(W), 'waiting');
+    console.log(JSON.stringify(out, null, 2));
   } catch (e) {
     console.error(e.message);
     process.exit(1);

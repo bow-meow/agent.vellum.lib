@@ -7,6 +7,7 @@ import { findAccountId, findCreds, makeClient } from './bb.mjs';
 import { followup, readModel } from './comment.mjs';
 import { nativePath } from './env.mjs';
 import { levelName, levelOf } from './levels.mjs';
+import { scopeEmpty, setStatus } from './status.mjs';
 
 // repos.json carries the Git Bash spelling; node and git.exe need the drive-letter one.
 export function readJson(p, fallback = null) {
@@ -406,11 +407,14 @@ async function main(argv) {
     case 'decide': return decideFor(w);
     case 'apply-decision': {
       const d = decideFor(w);
-      if (!d.calls.length) return { action: d.action, done: [], failed: null, error: null, why: d.why };
+      // My approval state may already match, so the cat follows the decision, not the calls.
+      const status = async () => (d.action === 'hold' ? null
+        : setStatus(w, d.action === 'approve' ? 'approved' : scopeEmpty(w) ? 'waiting' : 'changes'));
+      if (!d.calls.length) return { action: d.action, done: [], failed: null, error: null, why: d.why, status: await status() };
       const r = await applyDecision(d, defaultBb());
       saveJson(join(w, 'decision.json'), { ...d, ...r });
       if (r.error) { console.log(JSON.stringify(r, null, 2)); process.exit(1); }
-      return r;
+      return { ...r, status: await status() };
     }
     default: console.error(USAGE); process.exit(2);
   }
