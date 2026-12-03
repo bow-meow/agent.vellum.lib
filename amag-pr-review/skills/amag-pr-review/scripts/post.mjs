@@ -378,7 +378,9 @@ async function main(argv) {
       const ns = nums();
       const r = await runPosts(w, ns, { picks: loadPicks(w), outcome: loadOutcome(w), pr: loadContext(w).pr, bb: defaultBb(), model: readModel() });
       saveJson(join(w, 'outcome.json'), r.outcome);
-      return { results: r.results, skipped: r.skipped };
+      // Only now, so the cat never announces findings before their comments are on the PR.
+      const status = r.results.some(x => x.result === 'posted') && !scopeEmpty(w) ? await setStatus(w, 'issues') : null;
+      return { results: r.results, skipped: r.skipped, status };
     }
     case 'flip': {
       const [n] = nums();
