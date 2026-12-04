@@ -120,8 +120,9 @@ changes nothing about what is reviewed, posted or approved. Report it as an Info
   assembly, docs, another repo. A hand-kept copy is then the only option, so the finding has no fix.
   (Seen on symmetryclassic: "reflect over the `[SdkHidden]` routes in `definitions/*Services.cs`", which
   are code-gen templates, not compiled C#.)
-- A consequence the ticket, its comments or its attached plan already acknowledge as intended: a breaking SDK change with
-  a release note, a deliberate trade-off, a behaviour the triage chose. Check the code does what the
+- A consequence the ticket, its comments, its attached plan or the decisions recorded with it already acknowledge as
+  intended: a breaking SDK change with a release note, a deliberate trade-off, a behaviour the triage chose, a scope
+  item recorded as deliberately skipped with its reason. Check the code does what the
   acknowledgement describes first: raise it for any part they don't cover or describe wrongly (a
   "known limit" whose real worst case is larger than stated), and say what that part is. (Seen on symmetryclassic PR 5362: "making `VisitorInfo`
   nullable breaks SDK consumers; add a release note", when the ticket's triage comment already carried
@@ -137,6 +138,9 @@ changes nothing about what is reviewed, posted or approved. Report it as an Info
 - Moving a test lifecycle attribute (setup/teardown) from a leaf-class override onto the base method,
   when the repo's own instruction files prescribe the split: base method unattributed, attribute on the
   leaf fixture, override calling the base. Those files can sit in a subdirectory, not only the repo root.
+- A missing test in one test layer for behaviour the repo's own test-suite guide assigns to another (API behaviour
+  to integration tests rather than end-to-end UI tests): read the suite's docs before flagging it, and look for the
+  test in the layer they name.
 - A prediction that a test in the change fails (or passes) worked out only from package versions,
   lockfiles or path mappings (two copies of a dependency, a bundler alias). The test runner resolves
   modules its own way, and a test you haven't run settles nothing: say it wasn't run, keep it Low at
