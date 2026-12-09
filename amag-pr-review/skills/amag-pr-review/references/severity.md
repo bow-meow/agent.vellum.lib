@@ -141,6 +141,11 @@ changes nothing about what is reviewed, posted or approved. Report it as an Info
 - A missing test in one test layer for behaviour the repo's own test-suite guide assigns to another (API behaviour
   to integration tests rather than end-to-end UI tests): read the suite's docs before flagging it, and look for the
   test in the layer they name.
+- A missing test whose fix names a suite CI doesn't run (absent from the pipeline file and the scripts it
+  calls, or one that needs a live server). Check the pipeline first: a test there catches no regression.
+  Raise the gap only when a suite CI runs can reach the code; otherwise it's test infrastructure for a
+  separate ticket. (Seen on symmetryclassic SYM-10995: net48 `Symmetry.Connect.UnitTests` needs a live
+  server and no pipeline step runs it.)
 - A prediction that a test in the change fails (or passes) worked out only from package versions,
   lockfiles or path mappings (two copies of a dependency, a bundler alias). The test runner resolves
   modules its own way, and a test you haven't run settles nothing: say it wasn't run, keep it Low at
