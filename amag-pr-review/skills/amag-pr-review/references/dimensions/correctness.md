@@ -77,7 +77,10 @@
   the same outcome, error paths that surface as an unhandled 500 or crash a service. A wrapper that acts on a thrown error (retry,
   reclassify, interrupt detection) never fires around a call that returns its failure as a value
   (`{ error }`, `undefined`, a status code): check what the wrapped call does on failure, and that
-  every step of the protected sequence goes through the wrapper.
+  every step of the protected sequence goes through the wrapper. A call moved to another entry point
+  of the same wrapper (a lower-level overload or the base method, chosen for one option such as a
+  cursor type or timeout) can drop a layer: compare both paths on failure, such as an outer retry that
+  catches what the inner one rethrows, or a reconnect.
 - A destination (stream, callback, handler) that throws to stop a library's read or download partway:
   check the library tolerates being abandoned. One that fills a bounded internal queue from a background
   loop can wait forever on dispose for the queued items no one will read, or stall a shared connection.
