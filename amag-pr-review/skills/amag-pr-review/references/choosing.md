@@ -38,15 +38,20 @@ When the user's answers are final (everything they'll post is posted, or they sa
 
 ## The decision
 
+No question: the open findings decide it.
+
 ```bash
-node $S/scripts/post.mjs decide $W     # → {action, why, open, myState}
+node $S/scripts/post.mjs apply-decision $W     # → {action, done, failed, error, why, status}
 ```
 
-- `hold`: a tooling problem (a failed post, an uncovered dimension, verify or recheck failing), or a
-  low-level review with nothing open. Say which, from `why`. Don't ask; nothing changes my approval
-  state.
-- Otherwise propose, with my current state: `Request changes: <open> open findings. Go ahead? (y/n)` or
-  `Approve: nothing open. Go ahead? (y/n)`. **Stop and wait again.**
-- On yes: `node $S/scripts/post.mjs apply-decision $W`. On no: leave it, and say `Left as <state>: you said no`.
+- Request changes: at least one open finding is a High or Medium without a `**Not confirmed:**` line.
+  Open findings carried over from earlier reviews count the same way.
+- Hold, with my approval state left as it is (`hold` in the decision says which):
+  - `uncertain`: findings are open, but none of them is a confirmed High or Medium.
+  - `tooling`: a failed post, an uncovered dimension, or verify or recheck failing.
+  - `level`: a low-level review with nothing open.
+- Approve: nothing open.
+
+Report `why` and what changed. On `failed`, show the error and don't retry.
 
 Then SKILL.md step 9.

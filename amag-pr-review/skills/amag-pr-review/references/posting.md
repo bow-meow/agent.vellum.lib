@@ -42,7 +42,7 @@ a design, follow the placeholder note at the top of `cats.txt`; `test/cats.test.
 | `failed` | `@ o` | Something went wrong. | cleanup, after a tooling problem or a run that never reached the table |
 | `merged` | `* w` | Purrfect. All merged! | `prepare.mjs progress` on a merged PR that has a cat, unless `--dry-run` was asked for |
 
-A "no" to the decision, or no answer, leaves the cat the table set.
+A hold leaves the cat the table set.
 
 ## Header
 

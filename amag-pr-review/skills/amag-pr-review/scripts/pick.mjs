@@ -35,7 +35,7 @@ const latestReply = replies => (replies ?? []).reduce((a, r) => (a == null || Nu
 
 const item = fields => ({
   n: null, group: null, kind: null, origKind: null, findingId: null, commentId: null, parentId: null, path: null, line: null,
-  side: 'new', severity: null, status: null, verdict: null, claim: null, body: null, replyKind: null, pattern: null, ruleId: null,
+  side: 'new', severity: null, unconfirmed: false, status: null, verdict: null, claim: null, body: null, replyKind: null, pattern: null, ruleId: null,
   authorResolved: false, ownOpen: false, point: null, flipped: false, edited: false, ...fields,
 });
 
@@ -48,7 +48,7 @@ export function buildPicks({ w, verified, built = [], placed = [], recheck = [],
   for (const f of confirmed) {
     const b = builtById.get(f.id);
     const base = { findingId: f.id, path: f.path ?? null, line: f.line ?? null, side: f.side ?? 'new', severity: f.severity ?? null,
-      status: b?.status ?? (f.severity === 'Info' ? 'note' : 'change'), claim: f.claim ?? null };
+      unconfirmed: b?.confidence === 'medium', status: b?.status ?? (f.severity === 'Info' ? 'note' : 'change'), claim: f.claim ?? null };
     const skip = why => notPosted.push({ ...base, why, raisedBy: f.raised_by ?? null });
     if (f.match === 'already-raised') { skip('already-raised'); continue; }
     if (f.match === 'ours-previous') { skip('ours-previous'); continue; }
@@ -70,6 +70,8 @@ export function buildPicks({ w, verified, built = [], placed = [], recheck = [],
 
   const recheckById = new Map(recheck.map(e => [String(e.commentId ?? e.comment_id ?? e.id), e]));
   const resolvedById = new Map(ours.map(c => [String(c.id), !!c.resolved]));
+  // Confidence isn't kept between runs; the posted body still says what wasn't confirmed.
+  const unconfirmedById = new Map(ours.map(c => [String(c.id), /^\*\*Not confirmed:\*\*/m.test(c.raw ?? '')]));
   const followups = [], answers = [], agreements = [], settled = [], stillOpen = [], pushbacks = [];
   const previous = (verified.previous ?? []).map(p => {
     const e = recheckById.get(String(p.comment_id)) ?? {};
@@ -77,7 +79,7 @@ export function buildPicks({ w, verified, built = [], placed = [], recheck = [],
     return {
       p, replies: e.authorReplies ?? [],
       info: { commentId: p.comment_id, parentId: e.parentId ?? e.parent_id ?? null, path: e.path ?? null, line: p.line ?? e.line ?? null,
-        side: e.side ?? 'new', severity: p.severity ?? e.severity ?? null, verdict: p.status, claim: p.note ?? null,
+        side: e.side ?? 'new', severity: p.severity ?? e.severity ?? null, unconfirmed: !!unconfirmedById.get(String(p.comment_id)), verdict: p.status, claim: p.note ?? null,
         authorResolved: !!e.authorResolved, point: reply ? oneLine(reply.raw) : null },
       codeChanged: p.codeChanged ?? e.codeChanged ?? true,
     };

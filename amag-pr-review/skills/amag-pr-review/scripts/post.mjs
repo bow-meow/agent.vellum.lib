@@ -59,21 +59,27 @@ const COUNTS_WHEN_POSTED = new Set(['still-applies', 'reopen', 'answer']);
 
 // `outcome` may be hypothetical (every item but the outside group posted) for the
 // "post everything" line shown before the user picks.
-export function openFindings({ items, stillOpen = [], outcome }) {
+export function openItems({ items, stillOpen = [], outcome }) {
   const byN = new Map(outcome.map(o => [o.n, o]));
-  let open = 0;
+  const open = [];
   for (const it of items) {
     const r = byN.get(it.n)?.result;
     if (r === 'posted') {
-      if ((it.kind === 'new' || it.kind === 'reply') && it.status === 'change') open++;
-      else if (COUNTS_WHEN_POSTED.has(it.kind)) open++;
+      if ((it.kind === 'new' || it.kind === 'reply') && it.status === 'change') open.push(it);
+      else if (COUNTS_WHEN_POSTED.has(it.kind)) open.push(it);
     } else if (r === 'declined') {
       // A push-back kept open: an answer not posted, or an agreement whose resolve the user turned down.
-      if (it.kind === 'answer' || (it.kind === 'resolve' && (it.verdict === 'conceded' || it.verdict === 'disputed'))) open++;
+      if (it.kind === 'answer' || (it.kind === 'resolve' && (it.verdict === 'conceded' || it.verdict === 'disputed'))) open.push(it);
     }
   }
-  return open + stillOpen.length;
+  return [...open, ...stillOpen];
 }
+
+export const openFindings = args => openItems(args).length;
+
+// A carried-over finding with no state file has no severity, so it can't request changes.
+const BLOCKING = new Set(['High', 'Medium']);
+export const blocks = it => BLOCKING.has(it.severity) && !it.unconfirmed;
 
 export function decisionCalls(action, myState, { ws, repo, id }) {
   const call = cmd => [cmd, ws, repo, String(id)];
@@ -87,13 +93,23 @@ export function decisionCalls(action, myState, { ws, repo, id }) {
 export function decision({ items, stillOpen, outcome, problems = [], pr, dryRun = false, level = null }) {
   const failed = outcome.filter(o => o.result === 'failed').map(o => `post of ${o.n} failed`);
   const holds = [...failed, ...problems];
-  const open = openFindings({ items, stillOpen, outcome });
-  const noApprove = open === 0 && !holds.length && !levelOf(level).approve;
-  if (noApprove) holds.push(`a ${levelName(level)}-level review can't approve; review at medium or high to approve`);
-  const action = holds.length ? 'hold' : open > 0 ? 'request-changes' : 'approve';
-  const why = holds.length ? `Holding: ${holds.join('; ')}`
-    : open > 0 ? `Request changes: ${open} open finding${open === 1 ? '' : 's'}` : 'Approve: nothing open';
-  const res = { action, why, open, myState: pr?.myState ?? null, calls: [] };
+  const openList = openItems({ items, stillOpen, outcome });
+  const open = openList.length;
+  const blocking = openList.filter(blocks).length;
+  const plural = n => `${n} open finding${n === 1 ? '' : 's'}`;
+  let hold = holds.length ? 'tooling' : null;
+  if (!hold && open > 0 && !blocking) {
+    hold = 'uncertain';
+    holds.push(`${plural(open)}, none a confirmed High or Medium`);
+  }
+  if (!hold && open === 0 && !levelOf(level).approve) {
+    hold = 'level';
+    holds.push(`a ${levelName(level)}-level review can't approve; review at medium or high to approve`);
+  }
+  const action = hold ? 'hold' : blocking ? 'request-changes' : 'approve';
+  const why = hold ? `Holding: ${holds.join('; ')}`
+    : blocking ? `Request changes: ${blocking} confirmed High/Medium of ${plural(open)}` : 'Approve: nothing open';
+  const res = { action, hold, why, open, blocking, myState: pr?.myState ?? null, calls: [] };
   if (!pr) return { ...res, dryRun: true, why: `${why} (no PR)` };
   if (dryRun || pr.mine || (pr.state && pr.state !== 'OPEN')) {
     const reason = pr.mine ? ' (my own PR)' : dryRun ? '' : ` (PR is ${pr.state})`;
@@ -359,7 +375,7 @@ const USAGE = `usage:
   post.mjs edited <W> <n...>              mark items whose body the user had rewritten
   post.mjs close <W> [--reason "<text>"]  every item without an outcome → declined
   post.mjs decide <W>                     {action, why, open, calls}: approve, request changes or hold
-  post.mjs apply-decision <W>             run decide's calls (only after the user said yes)`;
+  post.mjs apply-decision <W>             run decide's calls`;
 
 async function main(argv) {
   const [cmd, wArg, ...rest] = argv;

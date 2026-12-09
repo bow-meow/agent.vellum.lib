@@ -88,7 +88,7 @@ test('a low-level review with nothing open holds instead of approving, but still
   assert.match(low.why, /low-level review can't approve/);
   assert.deepEqual(low.calls, []);
   assert.equal(decision({ ...base, level: 'medium' }).action, 'approve');
-  assert.equal(decision({ ...base, stillOpen: [{}], level: 'low' }).action, 'request-changes');
+  assert.equal(decision({ ...base, stillOpen: [{ severity: 'High' }], level: 'low' }).action, 'request-changes');
 });
 
 test('a low-level review keeps the previous reviewedCommit so the next review reads the whole change', () => {

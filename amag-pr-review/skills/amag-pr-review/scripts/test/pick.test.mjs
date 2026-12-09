@@ -158,7 +158,7 @@ test('buildPr writes to-place, picks and pushback files, and prints the table, t
   assert.equal(JSON.parse(readFileSync(join(w, 'picks.json'), 'utf8')).items.length, 9);
   assert.equal(readFileSync(join(w, 'pushback-104.txt'), 'utf8'), 'The import path at L50 still skips the check.');
   // f3, f1 (change), 101, 103 (follow-ups), 104 (answer), 102 (still open): f2 is a note.
-  assert.match(out, /If you post everything: Request changes: 6 open findings\./);
+  assert.match(out, /If you post everything: Request changes: 4 confirmed High\/Medium of 6 open findings\./);
   assert.match(out, /Our reply: The import path at L50/);
   assert.match(out, /R1\. Don't flag a null check the caller already does \(from 7\)/);
   assert.match(out, /Still open from the last review: c102 d\.cs:30/);

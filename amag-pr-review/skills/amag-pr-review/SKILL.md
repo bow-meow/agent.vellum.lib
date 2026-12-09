@@ -250,7 +250,8 @@ the turn.** Nothing but the status cat is posted until the user picks.
 
 ## 8. PR mode: approval
 
-choosing.md's last section: `post.mjs decide`, the y/n, `post.mjs apply-decision` only on yes. At low
+choosing.md's last section: `post.mjs apply-decision` without asking. Confirmed High/Medium findings
+request changes; open findings that are all Low or not confirmed hold; nothing open approves. At low
 level, nothing open is a hold, not an approval: say a medium or high review is needed to approve.
 
 ## 9. Finish (always, and after errors)

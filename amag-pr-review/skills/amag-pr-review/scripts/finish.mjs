@@ -144,8 +144,7 @@ export function finalState(w, { decide = decideFor } = {}) {
   if (repos?.mode !== 'pr' || repos.dryRun || !cur) return null;
   if (reviewProblems(w).length || loadOutcome(w).some(o => o.result === 'failed')) return 'failed';
   if (!existsSync(join(w, 'picks.json'))) return cur === 'reviewing' || cur === 'again' ? 'failed' : null;
-  // With no tooling problem left, a hold is a low-level review with nothing open.
-  return decide(w).action === 'hold' && (cur === 'reviewing' || cur === 'again') ? 'approved' : null;
+  return decide(w).hold === 'level' && (cur === 'reviewing' || cur === 'again') ? 'approved' : null;
 }
 
 const SCRIPTS = dirname(fileURLToPath(import.meta.url));

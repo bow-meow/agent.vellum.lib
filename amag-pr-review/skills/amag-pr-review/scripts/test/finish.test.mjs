@@ -187,12 +187,13 @@ test('finalState: failed when the run never reached the table or hit a tooling p
   assert.equal(finalState(w), null);
 });
 
-test('finalState: a low-level hold with nothing open looks good; a "no" leaves the table\'s cat', () => {
+test('finalState: a low-level hold with nothing open looks good; other holds leave the table\'s cat', () => {
   const { w, put } = work();
   put('repos.json', prRepos());
   put('picks.json', { items: [] });
   put('progress.json', { id: 1, state: 'reviewing' });
-  assert.equal(finalState(w, { decide: () => ({ action: 'hold' }) }), 'approved');
+  assert.equal(finalState(w, { decide: () => ({ action: 'hold', hold: 'level' }) }), 'approved');
+  assert.equal(finalState(w, { decide: () => ({ action: 'hold', hold: 'uncertain' }) }), null);
   assert.equal(finalState(w, { decide: () => ({ action: 'approve' }) }), null);
   put('progress.json', { id: 1, state: 'issues' });
   assert.equal(finalState(w, { decide: () => ({ action: 'request-changes' }) }), null);
