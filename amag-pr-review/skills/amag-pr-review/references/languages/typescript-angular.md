@@ -24,7 +24,8 @@
   a submit handler or enabling getter reads before the await resolves; pass the data in already
   loaded, or gate the action on a loaded flag.
 - `innerHTML` / `bypassSecurityTrust*` with untrusted data.
-- Unhandled promise rejections, including one an added `await` now passes up to a caller with no
+- Unhandled promise rejections: an async call voided (`void x()`) or left floating (in a `forEach`, a
+  subscribe callback) whose callee can reject and has no `catch` of its own; one an added `await` now passes up to a caller with no
   `catch` (follow it to the event handler: what the user sees, what state is left), and an added
   `await` whose callers still don't await, which changes nothing; errors swallowed in `catchError`
   without user feedback.

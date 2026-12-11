@@ -177,3 +177,7 @@ judging an applied one. Each line below comes from a fix of ours that later turn
   makes git classify it as binary, normalisation skips it and the churn stays. Check
   `git ls-files --eol` (`-text` in the index column means binary), remove the stray byte, then
   normalise.
+- A test that reaches a branch by building input the real producer never emits (a field the real
+  format lacks, added so earlier checks pass): it covers a path real input can't take, and hides that
+  real input is refused earlier for the wrong reason. When real input can't reach the branch, the
+  order of the checks is the finding; build the test from the real producer's output.
