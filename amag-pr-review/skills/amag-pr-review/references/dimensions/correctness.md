@@ -72,12 +72,13 @@
 - A reply whose error text the caller reads as a code (it matches the message against known values):
   check every error path returns one of the codes. A raw parse error or transport timeout passed straight
   through reaches the caller as an unknown code and is filed as the wrong kind of failure.
-- Error handling: swallowed exceptions, broad `catch` that hides a real failure, errors that leave state
+- Error handling: swallowed exceptions, broad `catch` that hides a real failure or reports every
+  exception it takes as one specific cause ("file was moved", "timed out"), errors that leave state
   half-written (DB row written, cache not; message acked, work not done; an in-memory copy updated
   before the write it mirrors, so a failed write leaves memory claiming saved), missing rollback, a
   rollback or cleanup that only logs when it fails while recovery treats what it leaves as live work, a
-  catch-all that marks items failed in memory without the save, audit or cancel the normal path does for
-  the same outcome, error paths that surface as an unhandled 500 or crash a service. A wrapper that acts on a thrown error (retry,
+  catch-all, timeout or new refusal branch that reaches the same outcome as its siblings without the
+  save, audit, cancel or specific reason they go through, error paths that surface as an unhandled 500 or crash a service. A wrapper that acts on a thrown error (retry,
   reclassify, interrupt detection) never fires around a call that returns its failure as a value
   (`{ error }`, `undefined`, a status code): check what the wrapped call does on failure, and that
   every step of the protected sequence goes through the wrapper. A call moved to another entry point

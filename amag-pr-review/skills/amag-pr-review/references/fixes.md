@@ -67,6 +67,10 @@ judging an applied one. Each line below comes from a fix of ours that later turn
 - A label, title or text key changed to name something new while the text shown with it (its
   subtitle, description, tooltip or help line) is left alone: the pair now describes two different
   things. Check every text displayed beside the one changed, and change it in the same fix.
+- A new failure or refusal branch (a timeout, a cancel, a newly detected bad input) that builds and
+  returns its own error beside sibling branches that all go through a shared refusal path: that path
+  also writes the audit row, cleans up and gives a specific reason, so the new branch skips the audit
+  and reaches the user as a generic failure. Route it through the siblings' path with a reason of its own.
 - Several kinds of message sent through one shared rate limit (a once-a-minute log throttle) to stop
   a frequent one flooding: the frequent kind uses up the window and hides a rarer, more important one,
   and a suppressed count written only when the next message gets through is lost if none follows.
