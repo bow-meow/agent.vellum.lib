@@ -98,6 +98,6 @@
   generated code, or a choice between two equally clear names.
 
 ## Team history
-- Comments citing ticket keys (SYM-/ESG-), design-doc or plan references ("Decision #7", "Task 2"), or how a test came about ("used to render"). AI-written comments that record a tool's decision rather than a constraint of the code. The commit message carries that; source comments state the rule.
+- Comments citing ticket keys (SYM-/ESG-), design-doc or plan references ("Decision #7", "Task 2"), or how a test or check came about ("used to render", "The pen test:", "The PoC:", "the incident's row"): an event a later reader can't look up, when the text after it already stands alone. AI-written comments that record a tool's decision rather than a constraint of the code. The commit message carries that; source comments state the rule.
 - Product-specific rules hardcoded in shared tooling: NatsCodeGen must not special-case Symmetry concepts (a literal "SystemId" subject token). Derive them from the [Subject] tokens so other consumers (IDM, GovPass) get the same contract.
 - Behaviour decided by a naming convention (a class name ending in "Response" skips validation) when the code model already gives the structural answer (reachable from a service request).
