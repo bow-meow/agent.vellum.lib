@@ -21,10 +21,13 @@
   zeros, case, a trailing separator) where it is then stored as a key or matched as a string: one
   value gets two entries, and exact matches against the other spelling fail. Accept only the
   canonical spelling, or store it normalised.
-- Input sorted into kinds by one exact marker (a first line, a magic prefix) to route it (refuse a
-  damaged file of our format, pass anything else on): damage to the marker itself (a byte-order mark,
-  an extra field, a changed line ending) sends the damaged file down the other route. Check the
-  format's other structure too, and treat a partial match as damaged.
+- Input sorted into kinds by a marker (a first line, a magic prefix) to route it (refuse a damaged
+  file of our format, pass anything else on). It fails both ways: damage to the marker itself (a
+  byte-order mark, an extra field, a changed line ending) sends a damaged file of ours down the other
+  route, and a marker accepted by exclusion ("any first line that isn't a hash is a signature") lets
+  the check read deeper into foreign input, where a line that happens to match (a hex line, a version
+  string) claims a file the old routing passed on. Check the format's other structure too, treat a
+  partial match as damaged, and take a marker only on positive evidence of it.
 - A uniqueness or count check over a mapped value where the mapping can fail to a shared sentinel
   (null, a default, 0): every unparsable input becomes the same value, so several bad inputs also
   report a duplicate that isn't there. Check the check runs only over the values that mapped.
