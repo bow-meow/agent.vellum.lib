@@ -50,14 +50,21 @@ repos; the regression suite is a separate obligation (the `symmetry-regression-t
 - generated code, wiring, configuration plumbing.
 
 A behaviour on the first list stays a risk however small its diff; one on the second stays out
-however easy its test would be. When unsure, say which list it falls on and why in one line, then
+however easy its test would be. Both lists apply only to what this change can alter: a behaviour
+whose deciding code the change leaves as it is is no risk, however important it is and whether or
+not a test covers it today. So is a rule the diff keeps (the same declaration on both sides, or
+regenerated from one the change didn't touch: reading the diff verifies it), and what a loosened
+rule already let through. Name the `file:line` the change touches that could break a risk. When unsure, say which list it falls on and why in one line, then
 act on that.
 
 **The tests a risk gets:**
 
-- **Characterization first.** A risky path with no test gets a test pinning today's behaviour,
-  written before the change, passing on the base branch. The change keeps it passing or lists each
-  one it deliberately alters, old and new behaviour.
+- **Characterization first.** A risk that runs through hand-edited code and must come out the same,
+  with no test today, gets a test pinning today's behaviour, written before the change, passing on
+  the base branch. The change
+  keeps it passing or lists each one it deliberately alters, old and new behaviour. The behaviour
+  the change exists to alter gets no characterization test: its test failing on the old code is
+  enough.
 - **Through the real entry point.** At least one test per risk reaches the change the way users and
   the system do (the public API, the real start and stop, the page handler), not an internal call,
   and drives each failure the impact list names to its worst form: stuck, not slow; across the

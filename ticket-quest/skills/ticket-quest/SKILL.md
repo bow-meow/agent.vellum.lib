@@ -90,10 +90,15 @@ tickets progress at different speeds; never block one on another.
      holds or allocates; what it now logs or stops logging; which contracts change (API, message,
      schema, config key, default); which other products or repos share it.
    - **Test plan:** each behaviour from the baseline and impact list, marked risk or no risk by
-     [Risk-based testing](#risk-based-testing), with a one-line reason. A risk gets tests, and a
-     risky path with no test gets a characterization test pinning today's behaviour, written before
-     the change. A no-risk behaviour gets no repo test of any kind. A state machine in the impact
-     list adds [properties](references/properties.md).
+     [Risk-based testing](#risk-based-testing), with a one-line reason. A risk line's reason names
+     the `file:line` the change touches that could break it; a behaviour with no such line is no
+     risk. Two more are no risk however near the edited line they sit: a rule the diff keeps
+     (declared the same on both sides, or regenerated from a declaration the change leaves as it
+     is), which reading the diff verifies, and whatever a loosened rule already let through. A risk
+     gets tests. A characterization test, written before the change, pins only behaviour that runs
+     through hand-edited code and must come out the same; the behaviour the ticket changes gets
+     none, its test failing before the fix is enough. A no-risk behaviour gets no repo test of any
+     kind. A state machine in the impact list adds [properties](references/properties.md).
    - **Regression test:** whatever the risks, the `Source\Symmetry.TAS\` test to update (its
      `feature` covers what the ticket changes) or else add: path, kind, what it asserts of the
      behaviour the ticket exists for, not each change it bundles. **REQUIRED SUB-SKILL:**
@@ -269,7 +274,11 @@ permissions; easy-to-get-wrong logic (parsers, calculations, state machines); co
 fixes or reverts. **No risk:** the failure is loud and immediate (compile error, crash on start),
 visible at once (UI text, layout, a UI-only default), or the test could only restate the code (a
 constant, a log message, a mock verifying a call); one-line delegation to tested code; generated
-code and wiring. Size decides nothing: one line changing how money rounds is a risk.
+code and wiring. Size decides nothing: one line changing how money rounds is a risk. Risk is
+judged against this change: a behaviour whose deciding code the change leaves as it is is no risk,
+however important it is and whether or not a test covers it today. So is a rule the diff keeps
+(the same declaration on both sides, or regenerated from one the change didn't touch: the diff
+shows it kept), and what a loosened rule already let through.
 
 The full rules, shared with amag-pr-respond, are in
 [references/engineering-guidelines.md](references/engineering-guidelines.md).
@@ -317,6 +326,9 @@ Each of these is here because an agent was observed violating it, not because it
 | "The ticket already proposes the fix; build it as written." | The proposal covers what the ticket asked. Most regressions are behaviour nobody listed: the baseline and impact list are still yours to write. |
 | "Clear cause, bounded change, approved and tested: routine, the open items are just verification." | Observed in testing: written right after noting the change blocks its callers. A new wait on a caller's thread, a contract change or shared code goes to the advisor, whoever approved it and whenever it's due. |
 | "It has no tests, so there's nothing to break." | No tests means nothing will tell you it broke. Pin today's behaviour on the risky paths you touch before changing them. |
+| "It's a contract and nothing tests it, so it's a risk: characterize it first." | Observed in practice: six tests pinning a request path and a length limit the fix never touched. Only a behaviour this change can alter is a risk; name the line that could break it, or it is no risk. |
+| "The regenerated line could drop the limit, so the limit is a risk." | Observed in testing. The declaration is unchanged, so read the regenerated diff: the limit is there or it isn't. A test of a kept rule restates its declaration. |
+| "Requests that passed before must still pass: pin them." | The change only loosened a rule. Nothing that got through before can now be refused by it. |
 | "More tests can't hurt." / "They're written and pass; leave them." | Each is upkeep. A test of a label, constant or log call fails only on a deliberate edit. Not in the plan, out of the diff. |
 | "Only a label change: no regression test." | Every ticket gets one; here it asserts the label. |
 | "It clicked through without errors, so it passes." | A test without an assertion verifies nothing. |
@@ -336,6 +348,7 @@ Each of these is here because an agent was observed violating it, not because it
 - About to delegate a change with no behaviour baseline or impact list, or with an open item that
   has no owner.
 - About to change code on an untested risky path before a characterization test pins it.
+- A `risk:` line whose reason is "untested" or "a contract" with no `file:line` the change touches.
 - About to ask for, or accept, a repo test of a label, constant, log line or UI default.
 - About to skip a test on a risk because the diff is small.
 - About to close a ticket with no `Source\Symmetry.TAS\` test added or updated.

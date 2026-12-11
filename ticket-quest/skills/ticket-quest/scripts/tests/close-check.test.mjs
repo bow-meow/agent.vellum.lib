@@ -24,7 +24,7 @@ const SECTIONS = {
   goal: ['- SYM-1, repo symmetryclassic'],
   requirements: ['- [ ] a'],
   baseline: ['- today the planner sends every reader'],
-  testPlan: ['- risk: a — the behaviour the ticket fixes', '- no risk: label — visible at once',
+  testPlan: ['- risk: a — the behaviour the ticket fixes, Planner.cs:42', '- no risk: label — visible at once',
     '- regression: Source\\Symmetry.TAS\\a.json — asserts a'],
   changed: ['- nothing yet'],
   left: ['- build it'],
@@ -86,6 +86,14 @@ test('checkPlan refuses a test-plan line without a reason and a missing regressi
   const r = checkPlan(parseHandover(fullHandover({ testPlan: ['- risk: rounding'] })));
   assert.ok(r.some(x => x.check === 'plan' && x.item === '- risk: rounding'));
   assert.ok(r.some(x => x.step === 'regression'));
+});
+
+test('checkPlan refuses a risk line whose reason names no file:line the change touches', () => {
+  const untouched = '- risk: requests with a note still succeed — a contract nothing tests today';
+  const r = checkPlan(parseHandover(fullHandover({ testPlan: [...SECTIONS.testPlan, untouched] })));
+  assert.deepEqual(r.map(x => [x.check, x.item, x.step]), [['plan', untouched, 'test-plan']]);
+  const noRisk = '- no risk: requests with a note still succeed — the change cannot alter it';
+  assert.deepEqual(checkPlan(parseHandover(fullHandover({ testPlan: [...SECTIONS.testPlan, noRisk] }))), []);
 });
 
 const STATE = '- state: upgrade: Idle → Queued (Start) → Downloading → Applying → Done | Failed (Apply, timeout job)';

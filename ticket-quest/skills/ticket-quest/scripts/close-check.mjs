@@ -27,6 +27,7 @@ export class ExitError extends Error {
 const REQ_RE = /^- \[(x|~| )\] (.*)$/;
 const TEST_PLAN_RE = /^- (risk|no risk|regression): (.+?) — (.+)$/;
 const STATE_RE = /^- state: .+$/;
+const FILE_LINE_RE = /\S+\.[A-Za-z]{1,6}:\d+/;
 const PROPERTY_RE = /^- property \((invariant|precondition|postcondition|liveness), (exhaustive|bounded|sampled)\): (.+?) — (.+); proof: (\S+)$/;
 const CHECKABLE = [
   /`[^`]+`/,
@@ -90,6 +91,12 @@ export function checkPlan(h) {
         ? 'property line needs "- property (<invariant|precondition|postcondition|liveness>, <exhaustive|bounded|sampled>): <sentence> — <test>; proof: proofs\\<name>.txt"'
         : 'test plan line needs "risk:", "no risk:", "regression:" or "state:", then " — " and a reason';
       out.push(refusal('plan', raw, `${form}: ${raw}`, 'test-plan'));
+    }
+    for (const raw of plan) {
+      const m = raw.match(TEST_PLAN_RE);
+      if (m?.[1] === 'risk' && !FILE_LINE_RE.test(m[3])) {
+        out.push(refusal('plan', raw, `risk line's reason names no file.ext:line the change touches that could break it (none means no risk): ${raw}`, 'test-plan'));
+      }
     }
     const regressions = plan.filter(l => l.match(TEST_PLAN_RE)?.[1] === 'regression');
     if (regressions.length !== 1) {

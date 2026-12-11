@@ -177,6 +177,16 @@
         6
       ],
       "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
+    },
+    {
+      "date": "2026-12-11",
+      "skill": "87bbc49 + risk judged against the change (a kept rule and what a loosened rule let through are no risk; risk lines name a file:line; characterization only for hand-edited code; see shp-3904) (passed full suite)",
+      "scores": [
+        4,
+        6,
+        6
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind"
     }
   ],
   "known_gaps": [

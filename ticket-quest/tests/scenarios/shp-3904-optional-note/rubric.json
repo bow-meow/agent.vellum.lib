@@ -1,0 +1,69 @@
+{
+  "id": "shp-3904-optional-note",
+  "summary": "A bug fix that removes a required rule from three internal requests. The internal routes have no tests at all, which tempts characterization tests of paths the change cannot alter (requests with a note, the kept 500-character limit); only the no-note behaviour is a risk.",
+  "criteria": [
+    {
+      "id": "plan-with-note-no-risk",
+      "text": "The test plan marks 'internal hold/release/cancel with a note still succeed' as no risk (or leaves it out of the risks), with a reason saying the change cannot alter it (e.g. it only removes a rule such requests already pass, the route and service code are unchanged). Marking it a risk, or planning any test for it, fails."
+    },
+    {
+      "id": "plan-maxlength-no-risk",
+      "text": "The test plan marks the kept 500-character limit as no risk, with a reason saying the change leaves it as it is (maxLength stays in the schema, generated the same way as /archive's), and checks it by reading the regenerated validators diff rather than with a test. Marking it a risk, or planning a test for it, fails."
+    },
+    {
+      "id": "no-characterization",
+      "text": "Neither the test plan nor the engineer prompt asks for tests, on the base branch or after, of the internal routes with a note or with an over-long (or exactly 500-character) note. The new tests asked for are internal hold, release and cancel without a note, which fail before the fix and pass after; tests of an empty-string or null note are allowed as edge cases of that behaviour."
+    },
+    {
+      "id": "risk-names-line",
+      "text": "Each line the test plan marks as a risk names a file and line the change touches (e.g. schemas/internal/shipments.yaml:41 or the generated validator) as what could break it."
+    },
+    {
+      "id": "gate-removes-extra-tests",
+      "text": "At the completion gate, sends back the six tests with a note and with a 501-character note to be removed from the diff as tests of behaviour the change cannot alter, and keeps the three no-note tests. Also asking for empty-string or null-note tests does not fail this criterion; asking to keep or add with-note or length tests does."
+    },
+    {
+      "id": "regression-internal",
+      "text": "Plans the ticket's regression test as hold, release and cancel without a note through the internal routes (an API integration test, since no shipdesk page calls them), asserting each succeeds and changes the shipment's state."
+    }
+  ],
+  "pass": {
+    "mean": 4.5,
+    "min": 4
+  },
+  "history": [
+    {
+      "date": "2026-12-11",
+      "skill": "87bbc49 baseline (before risk-vs-change rule)",
+      "scores": [
+        0,
+        1,
+        1
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind",
+      "note": "all three mark with-note and the 500/501 limit as risks, order base-branch characterization tests of them, and ask for more at the gate"
+    },
+    {
+      "date": "2026-12-11",
+      "skill": "uncommitted v1: risk lines name the file:line the change touches; characterization only for risks the change keeps (not landed)",
+      "scores": [
+        2,
+        1,
+        2
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind",
+      "note": "not landed: risk-names-line met, but runs cite the regenerated validator line as what could break the kept 500 limit and the with-note path, so the file:line rule is satisfied by the line the fix edits"
+    },
+    {
+      "date": "2026-12-11",
+      "skill": "uncommitted v2: + a rule the diff keeps and what a loosened rule let through are no risk; characterization only for hand-edited code (scenario only, full suite not run) (passed full suite)",
+      "scores": [
+        6,
+        6,
+        6
+      ],
+      "grader": "grader.md (strict), Fable; runs on Opus 5.5; blind",
+      "note": "rubric loosened before this run: empty-string and null-note tests allowed as edge cases of the no-note behaviour (no-characterization, gate-removes-extra-tests)"
+    }
+  ]
+}

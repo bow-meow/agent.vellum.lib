@@ -34,7 +34,8 @@ these headings in order: `Goal and repos` · `Requirements` · `Baseline and imp
 
   Evidence names something checkable: a `` `command` ``, a `file.ext:line`, a run id, a count
   (`N of M`, `N/M`, `N passed`) or a commit.
-- **Test plan**: `- risk: <behaviour> — <reason>`, `- no risk: <behaviour> — <reason>`, and exactly
+- **Test plan**: `- risk: <behaviour> — <reason>` (the reason names a `file.ext:line` the change
+  touches that could break it), `- no risk: <behaviour> — <reason>`, and exactly
   one `- regression: <path> — <what it asserts>`. A state machine adds
   `- state: <machine>: <states and transitions>` and its [properties](properties.md):
   `- property (<invariant|precondition|postcondition|liveness>, <exhaustive|bounded|sampled>): <sentence> — <test>; proof: proofs\<name>.txt`.
