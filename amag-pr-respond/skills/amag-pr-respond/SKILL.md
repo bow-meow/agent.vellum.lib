@@ -128,7 +128,10 @@ confirmed.
 
 **A comment asking for a test is judged by risk** (the risk lists in the guidelines file of step
 6): **fix** when the untested behaviour is a risk, **push-back** when it isn't, naming why ("label
-text, visible on the page; a test would only restate it").
+text, visible on the page; a test would only restate it"). A behaviour this PR can't alter isn't a
+risk, however important or untested: push back and name the code that still decides it ("this PR
+only stops requiring a comment; an acknowledge that sends one passes the same validator and handler
+as before, `Validators.g.cs:498`, so the test would pin code the PR doesn't change").
 
 **Misreading is a smell, not just a push-back.** When a reviewer misunderstood correct code, first
 ask whether the code invited the misreading — if a rename, an extracted variable, or a *why*

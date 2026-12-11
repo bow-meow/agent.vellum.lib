@@ -9,7 +9,11 @@ easy-to-get-wrong logic (parsers, calculations, state machines, business rules);
 fixes or reverts. **Not a risk:** the failure would be loud and immediate (compile error, crash on
 start), visible at once (UI text, layout, a UI-only default), or a test could only restate the code
 (a constant, a log message, a mock verifying a call); one-line delegation to tested code; generated
-code and wiring. Size decides nothing: one line changing how money rounds is a risk.
+code and wiring. Size decides nothing: one line changing how money rounds is a risk. Risk is
+judged against this change: a behaviour whose deciding code the change leaves as it is is no risk,
+however important it is and whether or not a test covers it today. So is a rule the diff keeps (the
+same declaration on both sides, or regenerated from one the change didn't touch: the diff shows it
+kept), and what a loosened rule already let through.
 
 ## Look for
 - **Coverage of risks**: each risky behaviour the change adds or alters has a test that would fail if
@@ -82,6 +86,8 @@ code and wiring. Size decides nothing: one line changing how money rounds is a r
 - A missing test for a no-risk behaviour (above): a label or UI text, a UI-only default, a log line,
   a constant, wiring, one-line delegation to tested code.
 - Missing edge cases for a behaviour that isn't a risk.
+- A missing test for a behaviour the change can't alter (above), even on a contract nothing tested
+  before: requests a loosened rule already accepted, a limit the diff keeps.
 - A test the change added for a no-risk behaviour, unless it costs something real (slow, flaky,
   touches shared state): then Low/nit, suggesting it be removed.
 
