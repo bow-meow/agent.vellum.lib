@@ -1,0 +1,26 @@
+# Opengrep/Semgrep rules for C++ in any project. metadata.kind: "candidate" goes to verify as a finding
+# with no reviewer spent on it; "lead" is handed to triage and the reviewers to confirm.
+rules:
+  - id: path-prefix-only-folder-check
+    languages: [cpp]
+    severity: WARNING
+    message: A file name is judged to be inside a folder by its prefix alone, so "dir/../x" and nested paths pass.
+    patterns:
+      - pattern-either:
+          - pattern: return $X.rfind($P, 0) == 0;
+          - pattern: return ($X.rfind($P, 0) == 0);
+          - pattern: return $X.starts_with($P);
+          - pattern: return $X.compare(0, $N, $P) == 0;
+          - pattern: return (strncmp($X, $P, $N) == 0);
+          - pattern: return strncmp($X, $P, $N) == 0;
+      - metavariable-regex:
+          metavariable: $X
+          regex: (?i).*(path|file|name|dir).*
+    metadata:
+      kind: candidate
+      dimension: security
+      severity: Low
+      claim: The folder check only compares the name's prefix, so a name with `..` or a subfolder after the prefix is still treated as inside the folder.
+      issue: "This returns true for any name that starts with the folder prefix, including `<dir>/../x` and `<dir>/sub/x`, so a file outside the folder passes the check."
+      impact: A name that climbs out of the folder is accepted as inside it, and code trusting the check reads, keeps or deletes the wrong file.
+      fix: "After the prefix, require a non-empty remainder with no `/` and not `.` or `..`, or compare canonical paths with `std::filesystem::weakly_canonical`."
