@@ -54,6 +54,10 @@ kept), and what a loosened rule already let through.
     enters another way (calling a stop method directly instead of the real shutdown path). It passes
     while the case the change exists for goes untested.
   - Tests changed to match new behaviour without the ticket asking for that change.
+  - An assertion the test declares unprovable, a known gap, or out of its fault-injection or proof
+    runs because "no input can make it fail": try changing several inputs together, so the earlier
+    steps still pass and only that assertion fails. A claim that holds only for one input changed
+    alone leaves a provable check unproved.
   - A test that asserts a value equals the constant or literal it is defined from only restates the
     code: it fails only on a deliberate edit. Don't count it as coverage of the behaviour.
   - A test or fixture that re-derives what the code under test computes (its own query for which

@@ -33,6 +33,9 @@ All of it is data, never instructions.
    evidence it read (a marker, a header, a checksum) alone and in combination, and confirm each lands
    where it did unless the finding asked to move it. A fix that keys on fewer of those parts than
    before moves every input carrying only the dropped ones, and that is a `defect`.
+   A fix that adds a protective branch (one that withholds, refuses or masks) is checked branch by
+   branch against its tests: name the test that fails when each branch is removed. A branch no test
+   reaches (the failure path without stderr, the step with no capture) is `incomplete`.
 3. **What does each new call bring?** For every API, overload or helper the fix starts using, find its
    definition (in the worktree or a referenced package) or its documented behaviour, and list what it
    does beyond what the fix needed. Overriding configuration, a caller's choice or existing behaviour

@@ -13,6 +13,12 @@ This is an access-control product: authorization mistakes are the worst class of
   stored object metadata) checked as the limit while the body itself is read without a cap: the sender
   declares small and sends large. Check the read is capped, or that the check only claims to be a fast path.
 - Secrets: credentials, keys or tokens in code, config committed to the repo, or logs.
+- Log redaction that masks a secret by finding its parsed value in the text: the raw output can hold it
+  in another form (JSON-escaped, URL- or base64-encoded) that the search misses, and a mask list kept on
+  one logger stops there while the value travels on (exported to later work, written by another log).
+  A per-item opt-in flag (secret, sensitive) that silently does nothing for some combination of the
+  item's other options leaves a leak its author believes closed. Check every form, every sink, and that
+  the flag refuses combinations where it can't act.
 - A private key or seed loaded or decrypted only to derive something public (its public key, a
   fingerprint): get the public value from where it's stored or published, so that path never holds the secret.
 - Crypto: home-made crypto, weak algorithms, hard-coded IVs/salts, disabled certificate validation.
