@@ -81,6 +81,11 @@ kept), and what a loosened rule already let through.
   that point has (a control on a page the test opens, a record it creates mid-test) with no check that
   the state exists: when the test fails early, the teardown fails as well and adds a second error on
   top of the real one. Guard the step on that state being present.
+- **Assertions that depend on the machine** (screen or window size, display scale, locale, time zone,
+  installed fonts, core count) where nothing in the test or its harness sets that value: a README
+  requirement or a comment naming the value doesn't set it, so the test fails, or passes for the wrong
+  reason, on the next machine that differs. Have the test or harness set it (a fixed viewport or window
+  size, an explicit culture).
 - **History**: the history file in your material lists, per changed file, recent commits whose
   message mentions fix/revert/regress. If one touched the code this change alters, read the current
   code around it and check the change doesn't undo that fix. Name the commit. You have no shell, so
