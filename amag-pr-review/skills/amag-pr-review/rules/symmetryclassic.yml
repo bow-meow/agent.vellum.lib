@@ -1,0 +1,27 @@
+# symmetryclassic rules, path-scoped to its Source/ tree (and to symmetryclassic.cpp, this file's fixture).
+# MFC's TRY/CATCH/END_CATCH macros don't parse as C++ patterns, so these run in generic mode.
+rules:
+  - id: legacy-executesql-result-ignored-in-dbexception-catch
+    languages: [generic]
+    severity: WARNING
+    message: ExecuteSQL's BOOL result is ignored inside a block that relies on CATCH(CDBException) for failures.
+    paths:
+      include: ["Source/**/*.cpp", "Source/**/*.CPP", "Source/**/*.h", "Source/**/*.H", "symmetryclassic.cpp"]
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              TRY { ... } CATCH(CDBException, $E)
+          - pattern-inside: |
+              try { ... } catch (CDBException $...E)
+      - pattern: ExecuteSQL(...);
+      - pattern-not-inside: = ... ;
+      - pattern-not-inside: if (...)
+      - pattern-not-inside: return ... ;
+      - pattern-not-inside: "! ... ;"
+      # MFC's own CDatabase::ExecuteSQL returns void and does throw CDBException.
+      - pattern-not-inside: CDatabase::ExecuteSQL(...);
+      - pattern-not-inside: ((CDatabase*) $X)->ExecuteSQL(...);
+    metadata:
+      kind: lead
+      dimension: correctness
+      lead: "CCustomDatabase/CLegacyDatabase::ExecuteSQL catches CDBException and returns FALSE, so this CATCH never sees a SQL failure. Does anything after the call assume it succeeded (a done flag, a follow-up statement, a success log), and is the FALSE checked anywhere?"
