@@ -24,6 +24,10 @@
 - A literal (`10px`, a hex colour) equal to an existing custom property or token that a sibling rule
   for the same kind of element reads: it stops following the token when the token changes. Grep the
   token files for the literal on every added or moved declaration.
+- Truncation or no-wrap (`white-space: nowrap`, `text-overflow: ellipsis`, a fixed width) added to a
+  shared component: it reaches every text that passes through it, not only the case the change is for.
+  List the component's other content (fixed labels, translated titles) and check the longest of each
+  in every shipped locale, not only the default language; text a user must read without hovering wraps.
 - Direction: physical `left`/`right`/`margin-right`/`padding-left` where the app supports RTL; ask for
   the logical property (`inset-inline-end`, `padding-inline-start`). Report every instance in the diff.
 - `!important` or deep selectors (`::ng-deep`, long descendant chains) added to win a specificity
