@@ -14,8 +14,9 @@ cover the bug, a comment that's wrong, a ticket item not met): that's a checklis
 ## Candidate or lead
 
 - **candidate** (`metadata.kind: candidate`): a match is almost always the defect. It goes to verify
-  as a finding with no reviewer spent on it, so it needs `severity`, `dimension`, `claim`, `issue`,
-  `impact` and `fix`, written to severity.md's rules, and `failure` when the severity is High or
+  as a finding with no reviewer spent on it, so it needs `severity`, `dimension`, `claim`, `title`,
+  `issue`, `impact` and a `criteria` list, written to severity.md's rules (verify writes the `proof`,
+  which depends on the match), and `failure` when the severity is High or
   Medium (verify downgrades a High/Medium without one).
 - **lead** (`metadata.kind: lead`, plus `dimension` and `lead`): a match is a place worth checking.
   It becomes a triage hint and reviewer material. `lead` is the question the reviewer should answer

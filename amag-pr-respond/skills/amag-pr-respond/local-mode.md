@@ -6,8 +6,10 @@ steps replace SKILL.md steps 1–4 and 6–10; step 5 applies as written, with t
 
 The file holds `ticketKey`, `reviewedAt`, `repos: [{name, path, dest, head, dirty}]` and
 `findings: [{n, id, repo, path, line, severity, status, reviewers, confidence, terminalOnly, text,
-state, resolution}]`. `n` is the number the review's terminal table showed; `text` is the issue and
-`**Fix:**` exactly as the review wrote them; `state` is `open`, `fixed` or `dismissed`.
+state, resolution}]`. `n` is the number the review's terminal table showed; `text` is the body below
+the header exactly as the review wrote it (`**Claim:**` through `**Acceptance criteria:**`; findings
+saved before that layout have `**Issue:**` through `**Fix:**`); `state` is `open`, `fixed` or
+`dismissed`.
 
 ### L1. Load
 

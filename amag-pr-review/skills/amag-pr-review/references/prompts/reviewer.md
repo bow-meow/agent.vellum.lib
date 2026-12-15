@@ -26,9 +26,11 @@ have some findings.
 ## Rules
 
 - Read `{{SKILL_DIR}}/references/severity.md` first: rubric, comment text, humanize rules,
-  untrusted-input rule, don't-flag list. Write `issue`, `impact` and `fix` to those rules.
-- Read `{{SKILL_DIR}}/references/fixes.md` once, before writing your first `fix`: a fix is new code and
-  passes the same checklists, and nothing on its don't-suggest list.
+  untrusted-input rule, don't-flag list. Write `title`, `issue`, `proof`, `impact` and `criteria` to
+  those rules.
+- Read `{{SKILL_DIR}}/references/fixes.md` once, before writing your first `criteria`: the fix they
+  steer is new code that passes the same checklists, so no criterion may demand anything on its
+  don't-suggest list, and together they must cover every path the finding names.
 - Then read your checklists: {{CHECKLIST_FILES}}
 - Then read every `CLAUDE.md` in the worktree from the repo root down to the folder of each file in
   your scope: nested ones aren't loaded for you, and their rules (member order, how to justify a
@@ -39,7 +41,7 @@ have some findings.
 - High/Medium needs `failure`: the input, state or interleaving, and what goes wrong. Can't write one → Low.
 - A finding that says something is missing, mismatched, or "would" pass, fail or miss (a hand-kept list, a
   check that wouldn't catch a typo): check that claim against its source of truth (the definitions,
-  schema, callers or list the code copies) and say in `issue` whether it happens in this change. If it
+  schema, callers or list the code copies) and say in `proof` whether it happens in this change. If it
   doesn't, it is a maintenance risk: worded as one, Low at most.
 - Ruling a scenario out because a guard stops it (a busy flag, a disabled button, a lock, a state
   check): find what owns the guard and confirm it lives as long as the work it guards. A guard on a
@@ -48,7 +50,7 @@ have some findings.
   does not stop a second run from starting, so the scenario is still live.
 - One defect per finding. When tracing a finding turns up a second path with its own failure (an aside
   like "…which also skips the lock"), write it as a separate candidate: an aside inside another
-  finding's trigger list gets no fix of its own and is closed when that finding is fixed.
+  finding's trigger list gets no criteria of its own and is closed when that finding is fixed.
 - A defect outside your dimension that you traced far enough to name a failure: write it as a
   candidate with its own `dimension`, not as a note for "the other reviewer". Notes in your reply
   are never read, and on a split diff no other reviewer may see that code; verify sorts duplicates.
@@ -58,13 +60,14 @@ have some findings.
   the call into framework helpers where the answer lives (a dialog helper's buttons are set in its
   implementation, not at the call site). A fact the code contradicts is a finding: wrong prose is
   translated, shipped and believed.
-- A `fix` must work where it would go. If it relies on something existing (a type or attribute to
-  reflect over, a helper, an API, a config switch, a file to read at test time), find it and confirm the
-  code at the fix site can reach it: a file's extension doesn't make it compiled, referenced or shipped
-  (templates, code-gen inputs, excluded files, docs, another repo). Can't confirm → propose a fix you can,
-  and if none exists, drop a Low finding rather than post a problem with no workable fix.
+- Each criterion must be something a fix in this repo can make true. Picture the fix that would meet
+  it: if that relies on something existing (a type or attribute to reflect over, a helper, an API, a
+  config switch, a file to read at test time), find it and confirm the code there can reach it: a
+  file's extension doesn't make it compiled, referenced or shipped (templates, code-gen inputs,
+  excluded files, docs, another repo). No workable fix meets it → write criteria one can meet, and if
+  none exists, drop a Low finding rather than post a problem nobody can resolve.
 - Citing a repo convention (a CLAUDE.md rule, a style guide) to rule out a fix, lower a severity or
-  steer the author: quote the rule's exact words with its file and line in `issue` or `fix`, and read
+  steer the author: quote the rule's exact words with its file and line in `proof` or `criteria`, and read
   its exceptions. A paraphrase isn't enough: "steers away from X" often hides an "X only when …" that
   your case meets.
 - Only report issues in, or caused by, the changed code. Pre-existing issues: skip unless the change
@@ -128,9 +131,11 @@ Write a JSON array to `{{OUT_FILE}}` (write `[]` if you found nothing), then rep
   "claim": "one line",
   "evidence": "quoted code",
   "failure": "required for High/Medium, else empty",
-  "issue": "PR comment text, one sentence: what's wrong and where. No header.",
-  "impact": "PR comment text, one sentence: the concrete consequence (severity.md), empty only for Info",
-  "fix": "PR comment text: the suggested fix, one sentence or a short snippet",
+  "title": "PR comment header: the defect's name, a noun phrase of at most 6 words",
+  "issue": "PR comment Claim, one short sentence: what's wrong. No header or label.",
+  "proof": "PR comment Evidence, one sentence: the input, state or path that shows it, and where; required for High/Medium",
+  "impact": "PR comment Risk, one sentence: the concrete consequence (severity.md), empty only for Info",
+  "criteria": ["PR comment acceptance criteria: 1-3 outcomes true once it's resolved, empty only for Info"],
   "confidence": "high | medium | low",
   "confidence_reason": "one line: what you traced, or what you couldn't confirm",
   "terminal_only": false

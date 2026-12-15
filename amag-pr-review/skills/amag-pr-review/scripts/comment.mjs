@@ -4,7 +4,9 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { designOf, drawCat, STATES } from './cats.mjs';
 
-const LABEL = { change: 'change needed', note: 'note' };
+const LABEL = { change: 'Must Fix', note: 'Note' };
+// The header before titles: `<icon> **<Area> · change needed|note**`. Still ours when it carries our footer.
+const DOT_LABEL = { change: 'change needed', note: 'note' };
 export const STATUSES = Object.keys(LABEL);
 export const CONFIDENCES = ['high', 'medium', 'low'];
 export const SEVERITIES = ['High', 'Medium', 'Low', 'Low/nit', 'Info'];
@@ -15,23 +17,27 @@ export function statusOf(severity) {
   return severity === 'Info' ? 'note' : 'change';
 }
 
-// Keyed by checklist dimension and by reviewer name, since a finding may carry either.
-const AREAS = {
-  correctness: ['🐛', 'Correctness'], 'tests-history': ['🧪', 'Tests'], 'tests-design': ['🧪', 'Tests'],
-  'design-quality': ['🏗️', 'Design'], security: ['🔒', 'Security'], 'concurrency-races': ['🧵', 'Concurrency'],
-  'resources-performance': ['⚡', 'Performance'], sql: ['🗄️', 'SQL'], docs: ['📄', 'Docs'],
-  styles: ['🎨', 'Styles'], 'ticket-fit': ['🎫', 'Ticket fit'], regression: ['🔁', 'Regression'],
-  claims: ['📝', 'Claims'], approach: ['💡', 'Approach'],
-};
+// Verify picks one per finding; its icon and name lead the header. A finding's key is its name in
+// lower case with dashes for spaces.
+export const CATEGORIES = [
+  ['🦉', 'Correctness'], ['🦫', 'Design'], ['🐝', 'Architecture'], ['🦔', 'Security'], ['🐌', 'Performance'],
+  ['🐈', 'Reliability'], ['🐙', 'Concurrency'], ['🐍', 'Complexity'], ['🦥', 'Maintainability'], ['🦑', 'Readability'],
+  ['🐒', 'Testing'], ['🐘', 'Memory management'], ['🐦‍⬛', 'Error handling'], ['🦎', 'Compatibility'], ['🦜', 'Duplication'],
+  ['🦕', 'Legacy'], ['🦚', 'Overengineering'], ['🐇', 'Resource consumption'], ['🦅', 'Observability'], ['🦝', 'Naming'],
+];
+const keyOf = s => String(s ?? '').trim().toLowerCase().replace(/\s+/g, '-');
+export const CATEGORY_KEYS = CATEGORIES.map(([, name]) => keyOf(name));
+export const categoryOf = v => CATEGORIES[CATEGORY_KEYS.indexOf(keyOf(v))] ?? null;
 const NO_AREA = ['🔎', 'Review'];
-export const areaOf = (...names) => names.map(n => AREAS[String(n ?? '').trim()]).find(Boolean) ?? NO_AREA;
 
 // Comments posted before the two public statuses carry one of these and are still ours.
 const OLD_STATUSES = ['critical', 'blocking', 'suggestion', 'nit', 'info'];
-const S = [...Object.values(LABEL), ...OLD_STATUSES].join('|');
-const fromLabel = token => Object.keys(LABEL).find(k => LABEL[k] === token) ?? token;
+const S = [...Object.values(DOT_LABEL), ...OLD_STATUSES].join('|');
+const fromLabel = token => [LABEL, DOT_LABEL].map(l => Object.keys(l).find(k => l[k] === token)).find(Boolean) ?? token;
 // The posted header names no model: the footer does, and a header alone (a human's look-alike) isn't ours.
-const HEAD_RE = new RegExp(`^\\s*\\S+ \\*\\*(?:([^*·\\n]+?) · )?(${Object.values(LABEL).join('|')})\\*\\*[ \\t]*(?:\\n|$)`);
+const HEAD_RE = new RegExp(`^\\s*\\S+ \\*\\*([^*|\\n]+?) \\| (${Object.values(LABEL).join('|')})(?: — [^*\\n]+?)?\\*\\*[ \\t]*(?:\\n|$)`);
+const DOT_HEAD_RE = new RegExp(`^\\s*\\S+ \\*\\*(?:([^*·\\n]+?) · )?(${Object.values(DOT_LABEL).join('|')})\\*\\*[ \\t]*(?:\\n|$)`);
+const headOf = s => s.match(HEAD_RE) ?? s.match(DOT_HEAD_RE);
 // Comments posted before the verdict line was dropped end `**Blocking:** yes|no` above the footer.
 const FOOTER_RE = /\n(?:[ \t]*\*\*Blocking:\*\* (?:yes|no)[ \t]*\n\s*)?[ \t]*_AI review · ([^_\n]+)_\s*$/;
 // Headers posted before the footer existed; emoji, reviewer, confidence and token parts optional.
@@ -39,13 +45,18 @@ const OLD_HEADER_RE = new RegExp(`^\\s*(?:\\S+ )?\\*\\*(${S})\\*\\* · (?:🤖 )
 // Comments posted before the header format; still ours, so incremental re-review keeps tracking them.
 const LEGACY_RE = new RegExp(`^\\s*\\[(${OLD_STATUSES.join('|')}), AI:([^\\]]+)\\]`);
 
-// A follow-up in one of our threads has no header: the opening words say what happened.
+// A follow-up in one of our threads has no header: the opening words say what happened, after the
+// pushback ox or the clarification duck. Follow-ups posted before the animals open with the words alone.
+const PUSHBACK = '🐂';
+const CLARIFY = '🦆';
 const REPLY_STATUS = { 'Still applies': 'change', 'Still a problem:': 'change' };
-const REPLY_RE = new RegExp(`^\\s*\\*\\*(${Object.keys(REPLY_STATUS).join('|')})\\*\\*`);
+const REPLY_RE = new RegExp(`^\\s*(?:(?:${PUSHBACK}|${CLARIFY}) )?\\*\\*(${Object.keys(REPLY_STATUS).join('|')})\\*\\*`);
 
-export function header(status, area = NO_AREA) {
+export function header(status, area = NO_AREA, title = '') {
   const [icon, name] = area;
-  return `${icon} **${name} · ${LABEL[status]}**`;
+  // An asterisk or a line break in the title would close the bold header early.
+  const t = String(title ?? '').replace(/\*/g, '').replace(/\s+/g, ' ').trim();
+  return `${icon} **${name} | ${LABEL[status]}${t ? ` — ${t}` : ''}**`;
 }
 
 export const footer = model => `_AI review · ${model}_`;
@@ -53,7 +64,7 @@ export const footer = model => `_AI review · ${model}_`;
 export function parseHeader(text) {
   const s = String(text ?? '');
   const f = s.match(FOOTER_RE);
-  const h = f && s.match(HEAD_RE);
+  const h = f && headOf(s);
   if (h) return { status: fromLabel(h[2]), model: f[1].trim(), area: h[1] ?? null };
   const r = f && s.match(REPLY_RE);
   if (r) return { status: REPLY_STATUS[r[1]], model: f[1].trim(), area: null };
@@ -66,26 +77,25 @@ export const isOurs = text => parseHeader(text) !== null;
 // A follow-up keeps its opening words: they're the message, not a header.
 export function stripHeader(text) {
   const s = String(text ?? '');
-  if (FOOTER_RE.test(s) && HEAD_RE.test(s)) return s.replace(HEAD_RE, '').replace(FOOTER_RE, '').trim();
+  const h = FOOTER_RE.test(s) && headOf(s);
+  if (h) return s.replace(h[0], '').replace(FOOTER_RE, '').trim();
   if (FOOTER_RE.test(s) && REPLY_RE.test(s)) return s.replace(FOOTER_RE, '').trim();
   return s.replace(OLD_HEADER_RE, '').replace(LEGACY_RE, '').trim();
 }
 
-export function formatComment({ status, model, area = NO_AREA, issue, impact = '', unconfirmed = '', fix = '' }) {
+export const criteriaOf = v => (Array.isArray(v) ? v : [v]).map(c => String(c ?? '').trim()).filter(Boolean);
+
+export function formatComment({ status, model, area = NO_AREA, title = '', issue, proof = '', unconfirmed = '', impact = '', criteria = [] }) {
   if (!STATUSES.includes(status)) throw new Error(`unknown status "${status}"`);
-  const head = header(status, area);
-  const foot = footer(model);
   const text = v => String(v ?? '').trim();
-  const labelled = [['Impact', impact], ['Not confirmed', unconfirmed], ['Fix', fix]].filter(([, v]) => text(v));
-  // A note or a follow-up reply is a single statement, so it goes in without labels.
-  if (!labelled.length) return `${head}\n\n${text(issue)}\n\n${foot}`;
   // A code block has to start its own line, so a multi-line part drops below its label.
-  const parts = [['Issue', issue], ...labelled].map(([label, v]) => {
-    const t = text(v);
-    return t.includes('\n') ? { block: true, s: `**${label}:**\n\n${t}` } : { block: false, s: `**${label}:** ${t}` };
-  });
+  const parts = [['Claim', issue], ['Evidence', proof], ['Not confirmed', unconfirmed], ['Risk', impact]]
+    .filter(([, v]) => text(v))
+    .map(([label, v]) => (text(v).includes('\n') ? `**${label}:**\n\n${text(v)}` : `**${label}:** ${text(v)}`));
+  const list = criteriaOf(criteria);
+  if (list.length) parts.push(`**Acceptance criteria:**\n\n${list.map(c => `- ${c.replace(/\s*\n\s*/g, ' ')}`).join('\n')}`);
   // A blank line, not a trailing-space hard break: Bitbucket runs hard-broken lines into one paragraph.
-  return `${head}\n\n${parts.map(p => p.s).join('\n\n')}\n\n${foot}`;
+  return `${header(status, area, title)}\n\n${parts.join('\n\n')}\n\n${footer(model)}`;
 }
 
 const PHRASES = [
@@ -95,19 +105,30 @@ const PHRASES = [
   'moreover,', 'crucial', 'delve', 'leverage', 'robust', 'seamless',
 ];
 
-// Word budgets per labelled line (severity.md). A code span counts as one word; a part that drops below
-// its label is a snippet and isn't counted.
-export const WORD_BUDGET = { Issue: 30, Impact: 20, 'Not confirmed': 15, Fix: 25 };
+// Word budgets per part (severity.md). A code span counts as one word; a part that drops below its label
+// holds quoted code and isn't counted.
+export const WORD_BUDGET = { Title: 6, Claim: 15, Evidence: 30, 'Not confirmed': 15, Risk: 20, 'Acceptance criterion': 15 };
+export const MAX_CRITERIA = 3;
 const words = s => s.replace(/`[^`]*`/g, 'CODE').split(/\s+/).filter(Boolean).length;
 
 export function lengthIssues(text) {
   const found = [];
+  const over = (label, s) => {
+    const n = words(s);
+    if (n > WORD_BUDGET[label]) found.push(`${label} is ${n} words (budget ${WORD_BUDGET[label]})`);
+  };
+  const title = String(text ?? '').match(HEAD_RE)?.[0].match(/ — (.+?)\*\*\s*$/);
+  if (title) over('Title', title[1]);
+  let criteria = 0;
+  let inCriteria = false;
   for (const line of stripHeader(text).split(/\n/)) {
-    const m = line.match(/^\*\*(Issue|Impact|Not confirmed|Fix):\*\* (.+?)\s*$/);
-    if (!m) continue;
-    const n = words(m[2]);
-    if (n > WORD_BUDGET[m[1]]) found.push(`${m[1]} is ${n} words (budget ${WORD_BUDGET[m[1]]})`);
+    if (/^\*\*Acceptance criteria:\*\*\s*$/.test(line)) { inCriteria = true; continue; }
+    const m = line.match(/^\*\*(Claim|Evidence|Not confirmed|Risk):\*\* (.+?)\s*$/);
+    if (m) { inCriteria = false; over(m[1], m[2]); continue; }
+    const c = inCriteria && line.match(/^- (.+?)\s*$/);
+    if (c) { criteria++; over('Acceptance criterion', c[1]); }
   }
+  if (criteria > MAX_CRITERIA) found.push(`${criteria} acceptance criteria (at most ${MAX_CRITERIA})`);
   return found;
 }
 
@@ -133,11 +154,11 @@ export function followup(kind, { model, line, text }) {
   // Agreeing (a fix that holds, a push-back we accept) is a silent resolve, so only disagreement is worded.
   const say = sentence => `${sentence}\n\n${footer(model)}`;
   if (kind === 'still-applies') return say(`**Still applies** at L${line}.`);
-  if (kind === 'needs-reply') return say(`**Still applies** at L${line}. If you're leaving it as it is, reply here with why and resolve it again.`);
+  if (kind === 'needs-reply') return say(`${CLARIFY} **Still applies** at L${line}. If you're leaving it as it is, reply here with why and resolve it again.`);
   if (kind === 'disputed') {
     const t = String(text ?? '').trim();
     if (!t) throw new Error('disputed needs the reply text on stdin');
-    return say(`**Still a problem:** ${t}`);
+    return say(`${PUSHBACK} **Still a problem:** ${t}`);
   }
   throw new Error(`unknown followup "${kind}"`);
 }

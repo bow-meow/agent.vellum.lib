@@ -52,7 +52,7 @@ export function sortHits(raw, { runs, byStaged, prefix = null }) {
       candidates.push({
         repo: prefix ?? null, severity: meta.severity ?? 'Low', dimension: meta.dimension ?? 'correctness',
         path: shown, line: from, side: 'new', claim: meta.claim ?? m.extra?.message ?? rule, evidence: code,
-        failure: meta.failure ?? '', issue: meta.issue ?? '', impact: meta.impact ?? '', fix: meta.fix ?? '',
+        failure: meta.failure ?? '', title: meta.title ?? '', issue: meta.issue ?? '', impact: meta.impact ?? '', criteria: meta.criteria ?? [],
         confidence: 'medium', confidence_reason: `static rule ${rule}: a pattern match at this line, not traced through the code`,
         terminal_only: false, rule,
       });

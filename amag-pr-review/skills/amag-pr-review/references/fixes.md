@@ -1,8 +1,10 @@
 # Suggested fixes
 
-A `fix` is code the author pastes in, so a wrong one ships as a new defect under the review's name.
-Reviewers and verify read this file before writing any `fix`; the fix-review pass reads it before
-judging an applied one. Each line below comes from a fix of ours that later turned out wrong.
+A fix is code the author writes to meet a finding's acceptance criteria, or that local mode applies,
+so a wrong one ships as a new defect under the review's name. Reviewers and verify read this file
+before writing any `criteria`: no criterion may demand something on the list below. The fix-review
+pass reads it before judging an applied fix. Each line below comes from a fix of ours that later
+turned out wrong.
 
 ## Before writing a fix
 

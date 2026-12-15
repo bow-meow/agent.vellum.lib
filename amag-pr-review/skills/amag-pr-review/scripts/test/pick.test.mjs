@@ -118,7 +118,7 @@ test('disputed push-backs get their draft reply as a pushback file and the autho
 test('the table has the Post as column and the outside group under its own heading', () => {
   const { picks } = build();
   const t = renderPickTable(picks, built).join('\n');
-  assert.match(t, /\| 2 \| change needed \| correctness \| high \| a\.cs:10 \| claim f1 \| new \|/);
+  assert.match(t, /\| 2 \| must fix \| correctness \| high \| a\.cs:10 \| claim f1 \| new \|/);
   assert.match(t, /\| 3 \| note \|/);
   assert.match(t, /\| 4 \| still applies \| previous \| — \| d\.cs:20 \| still unguarded \| still applies \|/);
   assert.ok(t.indexOf('Outside this round') < t.indexOf('| 9 |'));
@@ -199,7 +199,7 @@ test('buildLocal saves review-findings.json and numbers the table by its n, with
   const saved = JSON.parse(readFileSync(join(ticketDir, 'review-findings.json'), 'utf8'));
   assert.deepEqual(saved.findings.map(f => [f.n, f.id]), [[1, 'f2'], [2, 'f1'], [3, 'f3']]);
   assert.match(out, /^\| # \| Status \| Reviewer \| Confidence \| Where \| Finding \|$/m);
-  assert.match(out, /\| 1 \| change needed \| correctness \| high \| repo\/b\.cs:9 \| claim f2 \|/);
+  assert.match(out, /\| 1 \| must fix \| correctness \| high \| repo\/b\.cs:9 \| claim f2 \|/);
   assert.match(out, /Terminal-only: 3 \(f3\)/);
   assert.match(out, /Which should I fix\?/);
   assert.doesNotMatch(out, /Post as/);

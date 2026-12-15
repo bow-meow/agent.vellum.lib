@@ -127,7 +127,7 @@ export function rowsFromReview(review, source, skillCommit, extra = {}) {
     severity: f.severity ?? '',
     category: f.reviewers?.[0] ?? 'unknown',
     path: f.path ?? '',
-    summary: (f.text ?? '').split('\n')[0].replace(/^\*\*Issue:\*\*\s*/, '').trim().slice(0, 200),
+    summary: (f.text ?? '').split('\n')[0].replace(/^\*\*(?:Claim|Issue):\*\*\s*/, '').trim().slice(0, 200),
     outcome: STATE_TO_OUTCOME[f.state] ?? 'open',
     reason: f.resolution ?? '',
     step: f.step ?? 'unknown',

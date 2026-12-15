@@ -42,10 +42,15 @@ code the change wrote; this one judges the design it chose. Your unit is the who
 ## Writing it
 - Anchor on the line where the driving decision is made (the call that starts the mechanism, the
   method the alternative would replace), in the changed code.
-- `issue`: the driving decision and what it costs ("Showing the page's dialog from a synchronous
-  close needs a nested message loop, an input filter and a four-message handshake").
+- `title`: the driving decision ("Dialog shown from a synchronous close").
+- `issue`: the driving decision and that a simpler design exists.
+- `proof`: what the decision costs, then the alternative as a short sketch and what it gives up
+  ("It needs a nested message loop, an input filter and a four-message handshake; prompting before
+  close starts needs none").
 - `impact`: the failure modes or upkeep that go away with the alternative, concretely.
-- `fix`: the alternative as a short sketch, then what it deletes and what it gives up.
+- `criteria`: the outcomes the alternative reaches, worded so another design could meet them too
+  ("Closing the page needs no nested message loop"), plus any ticket acceptance criterion the
+  alternative has to keep.
 - `claim` names the alternative in one line; `failure` names one concrete failure the current
   mechanism has that the alternative cannot have, when there is one.
 

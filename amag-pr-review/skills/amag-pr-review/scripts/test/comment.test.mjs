@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { areaOf, header, footer, formatComment, parseHeader, isOurs, stripHeader, styleIssues, followup, readModel, progress, isProgress, isStatusCat, catDesign, PROGRESS_STATES, statusOf } from '../comment.mjs';
+import { CATEGORIES, categoryOf, header, footer, formatComment, parseHeader, isOurs, stripHeader, styleIssues, followup, readModel, progress, isProgress, isStatusCat, catDesign, PROGRESS_STATES, statusOf } from '../comment.mjs';
 import { DESIGN_KEYS } from '../cats.mjs';
 
 const script = fileURLToPath(new URL('../comment.mjs', import.meta.url));
@@ -14,53 +14,57 @@ test('statusOf makes every severity but Info a change, and Info a note', () => {
   assert.throws(() => statusOf('blocking'), /severity/);
 });
 
-test('areaOf takes the first known name, a dimension or a reviewer, and falls back to a plain review', () => {
-  assert.deepEqual(areaOf('design-quality', 'tests-design'), ['🏗️', 'Design']);
-  assert.deepEqual(areaOf(null, 'tests-design'), ['🧪', 'Tests']);
-  assert.deepEqual(areaOf('regression'), ['🔁', 'Regression']);
-  assert.deepEqual(areaOf('claims'), ['📝', 'Claims']);
-  assert.deepEqual(areaOf('combined', 'msbuild-invalidation'), ['🔎', 'Review']);
-  assert.deepEqual(areaOf(), ['🔎', 'Review']);
+test('categoryOf takes a category by its key or its name, in any case, and nothing else', () => {
+  assert.deepEqual(categoryOf('naming'), ['🦝', 'Naming']);
+  assert.deepEqual(categoryOf('Error handling'), ['🐦‍⬛', 'Error handling']);
+  assert.deepEqual(categoryOf(' memory-management '), ['🐘', 'Memory management']);
+  assert.equal(CATEGORIES.length, 20);
+  for (const v of ['design-quality', 'commendation', 'pushback', '', undefined]) assert.equal(categoryOf(v), null, String(v));
 });
 
-test('header is the area icon, the area and the status, with a plain review as the fallback', () => {
-  assert.equal(header('change', ['🧪', 'Tests']), '🧪 **Tests · change needed**');
-  assert.equal(header('note', ['📄', 'Docs']), '📄 **Docs · note**');
-  assert.equal(header('note'), '🔎 **Review · note**');
+test('header is the area icon, the area, the status and the title, with a plain review as the fallback', () => {
+  assert.equal(header('change', ['🔒', 'Security'], 'Unmasked secret output'), '🔒 **Security | Must Fix — Unmasked secret output**');
+  assert.equal(header('note', ['📄', 'Docs'], 'Scope creep'), '📄 **Docs | Note — Scope creep**');
+  assert.equal(header('note'), '🔎 **Review | Note**');
+  assert.equal(header('change', undefined, 'A *bold*\ntitle'), '🔎 **Review | Must Fix — A bold title**', 'markup or a line break would end the header early');
   assert.equal(footer('Opus 5.5'), '_AI review · Opus 5.5_');
 });
 
-test('formatComment puts Issue, Impact, Not confirmed and Fix on labelled lines, the AI footer last', () => {
-  const body = formatComment({ status: 'change', model: 'Opus 5.5', area: ['🐛', 'Correctness'], issue: 'Two saves race on BADGE_ID.',
-    impact: 'Two badges end up with the same id.', unconfirmed: 'Whether imports run in parallel.', fix: 'Add a unique index.' });
-  assert.equal(body, '🐛 **Correctness · change needed**\n\n**Issue:** Two saves race on BADGE_ID.\n\n'
-    + '**Impact:** Two badges end up with the same id.\n\n**Not confirmed:** Whether imports run in parallel.\n\n**Fix:** Add a unique index.' + FOOT);
+const SECRET = {
+  status: 'change', model: 'Opus 5.5', area: ['🔒', 'Security'], title: 'Unmasked secret output',
+  issue: 'Secret output is not protected.', proof: 'A successful run with `"secret": true` and no capture flushes stdout unmasked.',
+  impact: 'Credential disclosure in `test.log` and `runner.log`.',
+  criteria: ['Secret output cannot reach logs unmasked.', 'Secret steps without captures are handled explicitly.'],
+};
+
+test('formatComment puts Claim, Evidence, Not confirmed, Risk and the acceptance criteria under the header, the AI footer last', () => {
+  assert.equal(formatComment({ ...SECRET, unconfirmed: 'Whether the runner tees stdout.' }),
+    '🔒 **Security | Must Fix — Unmasked secret output**\n\n**Claim:** Secret output is not protected.\n\n'
+    + '**Evidence:** A successful run with `"secret": true` and no capture flushes stdout unmasked.\n\n'
+    + '**Not confirmed:** Whether the runner tees stdout.\n\n'
+    + '**Risk:** Credential disclosure in `test.log` and `runner.log`.\n\n'
+    + '**Acceptance criteria:**\n\n- Secret output cannot reach logs unmasked.\n- Secret steps without captures are handled explicitly.' + FOOT);
 });
 
 test('formatComment leaves confidence, tokens and reviewer names out of the comment', () => {
-  const body = formatComment({ status: 'change', model: 'Opus 5.5', area: ['🐛', 'Correctness'], confidence: 'high', tokens: 42000, issue: 'x', impact: 'y' });
+  const body = formatComment({ ...SECRET, confidence: 'high', tokens: 42000 });
   assert.doesNotMatch(body, /confidence|tokens|🎯|🪙|🤖/);
 });
 
 test('formatComment drops the parts it has no text for', () => {
-  assert.equal(formatComment({ status: 'change', model: 'm', issue: 'i', impact: 'b', fix: '  ' }), '🔎 **Review · change needed**\n\n**Issue:** i\n\n**Impact:** b\n\n_AI review · m_');
+  assert.equal(formatComment({ status: 'change', model: 'm', title: 't', issue: 'i', proof: ' ', impact: 'b', criteria: ['  '] }),
+    '🔎 **Review | Must Fix — t**\n\n**Claim:** i\n\n**Risk:** b\n\n_AI review · m_');
 });
 
-test('formatComment puts a multi-line part, such as a code snippet, below its label', () => {
-  const fix = 'Guard it:\n```cs\nif (x == null) return;\n```';
-  assert.equal(formatComment({ status: 'change', model: 'm', issue: 'i', impact: 'b', fix }),
-    `🔎 **Review · change needed**\n\n**Issue:** i\n\n**Impact:** b\n\n**Fix:**\n\n${fix}\n\n_AI review · m_`);
+test('formatComment puts a multi-line part, such as quoted code, below its label', () => {
+  const proof = 'This branch skips the mask:\n```cs\nif (capture == null) Flush();\n```';
+  assert.equal(formatComment({ status: 'change', model: 'm', title: 't', issue: 'i', proof, impact: 'b', criteria: ['c'] }),
+    `🔎 **Review | Must Fix — t**\n\n**Claim:** i\n\n**Evidence:**\n\n${proof}\n\n**Risk:** b\n\n**Acceptance criteria:**\n\n- c\n\n_AI review · m_`);
 });
 
-test('a comment posted with the old blocking verdict line is still ours, and stripHeader drops the line', () => {
-  const body = '🔎 **Review · change needed**\n\n**Issue:** i\n\n**Impact:** b\n\n**Blocking:** yes\n\n_AI review · m_';
-  assert.deepEqual(parseHeader(body), { status: 'change', model: 'm', area: 'Review' });
-  assert.equal(stripHeader(body), '**Issue:** i\n\n**Impact:** b');
-  assert.equal(stripHeader('🔎 **Review · note**\n\nScope creep.\n\n**Blocking:** no\n\n_AI review · m_'), 'Scope creep.');
-});
-
-test('formatComment leaves a note or follow-up unlabelled', () => {
-  assert.equal(formatComment({ status: 'note', model: 'Opus 5.5', area: ['📄', 'Docs'], issue: 'Scope creep.' }), '📄 **Docs · note**\n\nScope creep.' + FOOT);
+test('formatComment gives a note its claim alone when it has no evidence', () => {
+  assert.equal(formatComment({ status: 'note', model: 'Opus 5.5', area: ['📄', 'Docs'], title: 'Scope creep', issue: 'The rename is outside the ticket.' }),
+    '📄 **Docs | Note — Scope creep**\n\n**Claim:** The rename is outside the ticket.' + FOOT);
 });
 
 test('formatComment rejects an unknown status, the retired ones included', () => {
@@ -69,9 +73,19 @@ test('formatComment rejects an unknown status, the retired ones included', () =>
 });
 
 test('parseHeader reads the current header with its footer, and stripHeader removes both', () => {
-  const body = formatComment({ status: 'change', model: 'Opus 5.5', area: ['🧪', 'Tests'], issue: 'i', impact: 'b' });
-  assert.deepEqual(parseHeader(body), { status: 'change', model: 'Opus 5.5', area: 'Tests' });
+  const body = formatComment(SECRET);
+  assert.deepEqual(parseHeader(body), { status: 'change', model: 'Opus 5.5', area: 'Security' });
+  assert.ok(stripHeader(body).startsWith('**Claim:** Secret output is not protected.\n\n**Evidence:**'));
+  assert.ok(stripHeader(body).endsWith('handled explicitly.'));
+  assert.deepEqual(parseHeader('🔎 **Review | Note**\n\n**Claim:** x\n\n_AI review · m_'), { status: 'note', model: 'm', area: 'Review' });
+});
+
+test('a comment posted under the dot header is still ours, the old blocking verdict line included', () => {
+  const body = '🔎 **Review · change needed**\n\n**Issue:** i\n\n**Impact:** b\n\n**Blocking:** yes\n\n_AI review · m_';
+  assert.deepEqual(parseHeader(body), { status: 'change', model: 'm', area: 'Review' });
   assert.equal(stripHeader(body), '**Issue:** i\n\n**Impact:** b');
+  assert.equal(stripHeader('🔎 **Review · note**\n\nScope creep.\n\n**Blocking:** no\n\n_AI review · m_'), 'Scope creep.');
+  assert.deepEqual(parseHeader('🧪 **Tests · change needed**\n\n**Issue:** i\n\n_AI review · Opus 5.5_'), { status: 'change', model: 'Opus 5.5', area: 'Tests' });
 });
 
 test('a follow-up is ours by its opening words and footer, and keeps those words when stripped', () => {
@@ -79,12 +93,17 @@ test('a follow-up is ours by its opening words and footer, and keeps those words
   assert.deepEqual(parseHeader(still), { status: 'change', model: 'Opus 5.5', area: null });
   assert.equal(stripHeader(still), '**Still applies** at L9.');
   assert.equal(parseHeader(followup('disputed', { model: 'm', text: 'x' })).status, 'change');
+  assert.equal(parseHeader(followup('needs-reply', { model: 'm', line: 3 })).status, 'change');
+  assert.equal(stripHeader(followup('disputed', { model: 'm', text: 'x' })), '🐂 **Still a problem:** x');
+  // Follow-ups posted before the animals opened with the bold words alone.
+  assert.equal(isOurs('**Still a problem:** x\n\n_AI review · m_'), true);
   assert.equal(isOurs('**Still applies** here too, I think'), false, 'a human reply without our footer');
   // Follow-ups posted under the dot header before this layout.
   assert.equal(isOurs('🔵 **note**\n\nFixed in `abc12345`.\n\n_AI review · Opus 5.5_'), true);
 });
 
 test('a look-alike header without our footer is not ours', () => {
+  assert.equal(isOurs('🔒 **Security | Must Fix — Leaked key**\n\nI think this leaks.'), false);
   assert.equal(isOurs('🧪 **Tests · change needed**\n\nI think this needs a test.'), false);
   assert.equal(isOurs('🟠 **change needed**\n\nplease fix'), false);
 });
@@ -102,12 +121,18 @@ test('parseHeader still reads every older header: the robot one, retired statuse
   assert.equal(isOurs('plain human comment'), false);
 });
 
-test('styleIssues flags a labelled line over its word budget, counting a code span as one word', () => {
-  const long = Array(31).fill('word').join(' ');
-  const body = formatComment({ status: 'change', model: 'm', issue: long, impact: 'short', fix: '`a very long code span with many words in it` only' });
-  assert.deepEqual(styleIssues(body), ['Issue is 31 words (budget 30)']);
-  const snippet = formatComment({ status: 'change', model: 'm', issue: 'i', impact: 'b', fix: `${long}\n\`\`\`cs\nx();\n\`\`\`` });
-  assert.deepEqual(styleIssues(snippet), [], 'a part below its label is a snippet and is not counted');
+test('styleIssues flags a part over its word budget, counting a code span as one word', () => {
+  const long = n => Array(n).fill('word').join(' ');
+  const body = formatComment({ ...SECRET, issue: long(16), proof: '`a very long code span with many words in it` only' });
+  assert.deepEqual(styleIssues(body), ['Claim is 16 words (budget 15)']);
+  assert.deepEqual(styleIssues(formatComment({ ...SECRET, title: long(7) })), ['Title is 7 words (budget 6)']);
+  assert.deepEqual(styleIssues(formatComment({ ...SECRET, criteria: [long(16), 'short'] })), ['Acceptance criterion is 16 words (budget 15)']);
+  const quoted = formatComment({ ...SECRET, proof: `${long(40)}\n\`\`\`cs\nx();\n\`\`\`` });
+  assert.deepEqual(styleIssues(quoted), [], 'a part below its label holds quoted code and is not counted');
+});
+
+test('styleIssues flags more than three acceptance criteria', () => {
+  assert.deepEqual(styleIssues(formatComment({ ...SECRET, criteria: ['a', 'b', 'c', 'd'] })), ['4 acceptance criteria (at most 3)']);
 });
 
 test('styleIssues flags a parenthetical aside in prose but not parentheses inside code', () => {
@@ -127,7 +152,7 @@ test('followup builds the still-applies and needs-reply replies as one sentence 
   for (const kind of ['fixed', 'conceded']) assert.throws(() => followup(kind, { model: 'm' }), /unknown followup/);
   assert.equal(followup('still-applies', { model: 'Opus 5.5', line: 130 }), '**Still applies** at L130.' + FOOT);
   assert.equal(followup('needs-reply', { model: 'Opus 5.5', line: 7 }),
-    "**Still applies** at L7. If you're leaving it as it is, reply here with why and resolve it again." + FOOT);
+    "🦆 **Still applies** at L7. If you're leaving it as it is, reply here with why and resolve it again." + FOOT);
 });
 
 test('readModel takes the MODEL line from severity.md', () => {
@@ -139,12 +164,12 @@ test('CLI followup prints a body ready to redirect into bb.mjs', () => {
   assert.match(out, /^\*\*Still applies\*\* at L42\.\n\n_AI review · .+_$/);
 });
 
-test('a disputed reply opens with "Still a problem", text from stdin', () => {
+test('a disputed reply opens with the pushback ox and "Still a problem", text from stdin', () => {
   assert.equal(followup('disputed', { model: 'Opus 5.5', text: 'The import job calls it without the lock.' }),
-    '**Still a problem:** The import job calls it without the lock.' + FOOT);
+    '🐂 **Still a problem:** The import job calls it without the lock.' + FOOT);
   assert.throws(() => followup('disputed', { model: 'm', text: '  ' }), /reply text/);
   const out = execFileSync('node', [script, 'followup', 'disputed'], { input: 'It still `throws` at L9.', encoding: 'utf8' });
-  assert.match(out, /^\*\*Still a problem:\*\* It still `throws` at L9\.\n\n_AI review · .+_$/);
+  assert.match(out, /^🐂 \*\*Still a problem:\*\* It still `throws` at L9\.\n\n_AI review · .+_$/);
 });
 
 test('the status cat sits in a code block above the footer, one face and caption per state', () => {

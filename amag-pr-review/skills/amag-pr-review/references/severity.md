@@ -6,8 +6,8 @@ MODEL = Opus 5.5
 
 | Severity | Status | Header | Blocks approval |
 |---|---|---|---|
-| High, Medium, Low, Low/nit | `change` | `<area icon> **<Area> · change needed**` | yes |
-| Info | `note` | `<area icon> **<Area> · note**` | no |
+| High, Medium, Low, Low/nit | `change` | `<animal> **<Category> \| Must Fix — <title>**` | yes |
+| Info | `note` | `<animal> **<Category> \| Note — <title>**` | no |
 
 Every change is expected to be addressed, by a fix or a reply saying why not, so raise a Low/nit only
 when it's worth that round trip. How a finding becomes a posted comment is in posting.md (verify's).
@@ -38,24 +38,37 @@ concrete failure → Low.
 
 ## Comment text
 
-A posted comment is a header a script builds (posting.md), then these labelled lines:
+A script builds the header from the area, the status and the finding's `title` (posting.md). The
+labelled parts follow it, each from its own field:
 
-1. `**Issue:**` the defect only: what's wrong and where, one sentence. Not what it causes.
-2. `**Impact:**` one sentence naming a concrete consequence: who or what breaks, and when. For a
-   missing or weak test, the regression it would let through unnoticed, not "coverage is lower".
-   "Could cause bugs", "hurts maintainability" and "may confuse readers" name nothing: say which
-   reader is misled into what, or which change breaks. Required on every change-needed finding
-   (`factcheck.mjs` refuses one without it); a note leaves it out.
+- `title`: the defect's name in the header, a noun phrase with no verb or full stop ("Unmasked secret
+  output"). Every finding has one (`factcheck.mjs` refuses one without it).
+
+1. `**Claim:**` (`issue`) the defect only, one short sentence: what's wrong. Not where it happens or
+   what it causes.
+2. `**Evidence:**` (`proof`) what shows it: the input, state or path that triggers it, and where. For
+   High/Medium this is the concrete failure from `failure`, humanized; `factcheck.mjs` refuses a
+   High/Medium without it. Quoted code drops below its label.
 3. Medium confidence only: `**Not confirmed:**` plus the finding's `confidence_reason`, the one thing
    that kept it from high.
-4. `**Fix:**` the suggested fix: one sentence, or a short code snippet (a snippet drops below its
-   label). Left out only for an Info finding with nothing to change.
+4. `**Risk:**` (`impact`) one sentence naming a concrete consequence: who or what breaks, and when.
+   For a missing or weak test, the regression it would let through unnoticed, not "coverage is
+   lower". "Could cause bugs", "hurts maintainability" and "may confuse readers" name nothing: say
+   which reader is misled into what, or which change breaks. Required on every Must Fix finding
+   (`factcheck.mjs` refuses one without it); a note leaves it out.
+5. `**Acceptance criteria:**` (`criteria`, a list) one to three outcomes that are true once the
+   finding is resolved, one bullet each. Each says what must hold, not how to get there: "Secret
+   output cannot reach logs unmasked", not "Wrap the flush in `Mask()`". Cover every path the finding
+   names, so fixing one of them doesn't read as done. Name an identifier when the outcome is about it
+   ("`BADGE_ID` stays unique under concurrent saves"). Required on every Must Fix finding
+   (`factcheck.mjs` refuses one without it); a note leaves it out.
 
 Short and sweet: each part is one sentence within a word budget, a code span counting as one word.
-Issue 30, Impact 20, Not confirmed 15, Fix 25 (a snippet below its label isn't counted). Name the
-thing and say what goes wrong, not how the code gets there: the author can read the code. One
-example at most, never a list of variants; no parenthetical asides; no caveats about edge cases or
-rollout. `styleIssues` flags a part over budget and an aside in the same `style` list as an AI tell.
+Title 6, Claim 15, Evidence 30, Not confirmed 15, Risk 20, each criterion 15, at most 3 criteria
+(quoted code below a label isn't counted). Name the thing and say what goes wrong, not how the code
+gets there: the author can read the code. One example at most, never a list of variants; no
+parenthetical asides; no caveats about edge cases or rollout. `styleIssues` flags a part over budget
+and an aside in the same `style` list as an AI tell.
 
 ## Confidence
 
@@ -77,8 +90,8 @@ would be (severity). Every candidate and every verified finding carries one:
   kept it low, then confirms it at high or medium or drops it, and `factcheck.mjs` refuses one that
   got past.
 
-Reviewers and verify supply `issue`, `impact` and `fix` as separate fields with no header. One finding per
-comment. A reply into someone's thread says only the new part.
+Reviewers and verify supply `title`, `issue`, `proof`, `impact` and `criteria` as separate fields with no
+header or labels. One finding per comment. A reply into someone's thread says only the new part.
 
 ## Humanize rules (reviewers draft with them; verify applies them to the final text)
 

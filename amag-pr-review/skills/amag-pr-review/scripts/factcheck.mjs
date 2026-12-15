@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { areaOf, formatComment, readModel, statusOf, stripHeader, styleIssues } from './comment.mjs';
+import { CATEGORY_KEYS, categoryOf, criteriaOf, formatComment, readModel, statusOf, stripHeader, styleIssues } from './comment.mjs';
 import { confidenceOf, indexById } from './recheck.mjs';
 
 const CERTAIN = /\b(will|always|never|must|cannot|can't|won't|guaranteed)\b/gi;
@@ -35,29 +35,40 @@ export function factCheck(original, rewritten) {
   return { ok: missing.length === 0 && !certaintyDropped, missing, certaintyDropped };
 }
 
-const side = (issue, impact, fix) => {
-  const [i, m, f] = [issue, impact, fix].map(v => String(v ?? '').trim());
-  return { issue: i, impact: m, fix: f, claim: [i, m].filter(Boolean).join('\n'), text: [i, m, f].filter(Boolean).join('\n') };
+// A candidate from before acceptance criteria carries a `fix` string instead, and one older still a `comment`.
+const side = ({ title, issue, comment, proof, impact, criteria, fix }) => {
+  const [t, i, p, m] = [title, issue ?? comment, proof, impact].map(v => String(v ?? '').trim());
+  const c = criteriaOf(criteria ?? fix ?? []);
+  const claim = [t, i, p, m].filter(Boolean).join('\n');
+  return { title: t, issue: i, proof: p, impact: m, criteria: c, claim, text: [claim, ...c].filter(Boolean).join('\n') };
 };
+
+export const postable = f => f.verdict === 'confirmed' && !!(f.issue || criteriaOf(f.criteria ?? []).length);
 
 // The draft comes from the reviewer's own wording, not the verifier's copy of it, so a verifier that
 // drops a fact from both draft and final is still caught. The severity is the verifier's: it re-grades.
 export function buildPairs(verified, candidates) {
   const byId = indexById(candidates);
   return verified.findings
-    .filter(f => f.verdict === 'confirmed' && (f.issue || f.fix))
+    .filter(postable)
     .map(f => {
       const src = (f.sources ?? []).map(id => byId.get(id)).find(Boolean);
-      const final = side(f.issue, f.impact, f.fix);
-      const draft = src ? (src.issue != null ? side(src.issue, src.impact, src.fix) : side(src.comment, '', '')) : final;
+      const final = side(f);
+      const draft = src ? side(src) : final;
       const srcs = (f.sources ?? []).map(id => byId.get(id)).filter(Boolean);
       const { confidence, reason } = confidenceOf(f, srcs);
+      const area = categoryOf(f.category);
+      if (!f.category) throw new Error(`${f.id} has no category; pick one of ${CATEGORY_KEYS.join(', ')}`);
+      if (!area) throw new Error(`${f.id} has unknown category "${f.category}"; pick one of ${CATEGORY_KEYS.join(', ')}`);
+      if (!final.title) throw new Error(`${f.id} has no title for its header`);
+      if (['High', 'Medium'].includes(f.severity) && !final.proof) throw new Error(`${f.id} is ${f.severity} with no evidence showing the failure`);
       if (statusOf(f.severity) === 'change' && !final.impact) throw new Error(`${f.id} asks for a change but has no impact saying what breaks`);
+      if (statusOf(f.severity) === 'change' && !final.criteria.length) throw new Error(`${f.id} asks for a change but has no acceptance criteria`);
       // Recheck confirms or drops every low one, so one here means that step was skipped.
       if (confidence === 'low') throw new Error(`${f.id} is low confidence: run recheck to confirm or drop it before building`);
       if (confidence === 'medium' && !reason) throw new Error(`${f.id} is medium confidence with no confidence_reason saying what isn't confirmed`);
-      return { id: f.id, dimension: f.dimension ?? null, status: statusOf(f.severity), confidence, confidenceReason: reason, unconfirmed: confidence === 'medium' ? reason : '',
-        draft, final, fixRewritten: !!f.fix_rewritten };
+      return { id: f.id, area, status: statusOf(f.severity), confidence, confidenceReason: reason, unconfirmed: confidence === 'medium' ? reason : '',
+        draft, final, criteriaRewritten: !!f.criteria_rewritten };
     });
 }
 
@@ -85,18 +96,19 @@ export function build(verified, candidates, model, usage = null) {
   const pairs = buildPairs(verified, candidates);
   const reviewersById = new Map(pairs.map(({ id }) => [id, [...new Set(sourcesById.get(id).map(reviewerOf))]]));
   const tokensById = estimateTokens(reviewersById, usage);
-  return pairs.map(({ id, dimension, status, confidence, confidenceReason, unconfirmed, draft, final, fixRewritten }) => {
-    // A fix verify corrected drops the wrong fix's identifiers by design, so only the issue's facts are
-    // held to the draft; falling back to the draft fix would post the fix verify rejected.
-    const r = fixRewritten ? factCheck(draft.claim, final.text) : factCheck(draft.text, final.text);
+  return pairs.map(({ id, area, status, confidence, confidenceReason, unconfirmed, draft, final, criteriaRewritten }) => {
+    // Criteria verify corrected drop the wrong criteria's identifiers by design, so only the claim's facts
+    // are held to the draft; falling back to the draft criteria would post the ones verify rejected.
+    const r = criteriaRewritten ? factCheck(draft.claim, final.text) : factCheck(draft.text, final.text);
     const use = r.ok ? 'final' : 'draft';
-    // A draft with no impact (an older reviewer's) keeps verify's, which build already required.
-    const keep = d => ({ ...d, impact: d.impact || final.impact });
-    const chosen = r.ok ? final : fixRewritten ? { ...keep(draft), fix: final.fix } : keep(draft);
+    // A part the draft lacks (an older reviewer's) keeps verify's, which buildPairs already required.
+    const keep = d => ({ ...d, title: d.title || final.title, proof: d.proof || final.proof, impact: d.impact || final.impact,
+      criteria: d.criteria.length ? d.criteria : final.criteria });
+    const chosen = r.ok ? final : criteriaRewritten ? { ...keep(draft), criteria: final.criteria } : keep(draft);
     const reviewers = reviewersById.get(id);
     const tokens = tokensById.get(id) ?? null;
-    const area = areaOf(dimension, ...reviewers);
-    const body = formatComment({ status, model, area, issue: chosen.issue, impact: chosen.impact, unconfirmed, fix: chosen.fix });
+    const { title, issue, proof, impact, criteria } = chosen;
+    const body = formatComment({ status, model, area, title, issue, proof, unconfirmed, impact, criteria });
     return { id, status, use, tokens, reviewers, confidence, confidenceReason, missing: r.missing, certaintyDropped: r.certaintyDropped, style: styleIssues(body), body };
   });
 }

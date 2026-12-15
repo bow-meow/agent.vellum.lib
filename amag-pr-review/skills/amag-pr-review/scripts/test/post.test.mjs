@@ -192,9 +192,9 @@ test('runPosts posts each kind from its body file and records the outcome', asyn
   const replies = new Map(byName('reply').map(c => [c[4], c[5]]));
   assert.equal(replies.get(900), 'body f3');
   assert.equal(replies.get(101), '**Still applies** at L40.\n\n_AI review · M_');
-  assert.match(replies.get(103), /^\*\*Still applies\*\* at L50\. If you're leaving it as it is, reply here/);
-  assert.equal(replies.get(104), '**Still a problem:** The import path still skips it.\n\n_AI review · M_');
-  assert.equal(readFileSync(join(w, 'body-pushback-104.txt'), 'utf8'), '**Still a problem:** The import path still skips it.\n\n_AI review · M_');
+  assert.match(replies.get(103), /^🦆 \*\*Still applies\*\* at L50\. If you're leaving it as it is, reply here/);
+  assert.equal(replies.get(104), '🐂 **Still a problem:** The import path still skips it.\n\n_AI review · M_');
+  assert.equal(readFileSync(join(w, 'body-pushback-104.txt'), 'utf8'), '🐂 **Still a problem:** The import path still skips it.\n\n_AI review · M_');
   assert.ok(readFileSync(join(w, 'body-still-101.txt'), 'utf8').startsWith('**Still applies** at L40.'));
   assert.deepEqual(r.outcome.map(o => [o.n, o.result]), [[1, 'posted'], [2, 'posted'], [4, 'posted'], [5, 'posted'], [6, 'posted'], [7, 'posted']]);
   assert.equal(r.outcome.find(o => o.n === 7).postedId, null);

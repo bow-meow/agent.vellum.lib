@@ -20,7 +20,8 @@ Rewrite only the text between the header and the footer of `$W/body-<id>.txt` (f
 pushback text before it goes through `comment.mjs followup disputed`).
 
 - The header, the footer, every identifier, number, path, line reference and code span stay exactly
-  as they are. The issue, the impact and the fix must all still be there and still be correct: a
+  as they are. The claim, evidence, risk and every acceptance criterion must still be there and
+  still be correct, with their labels: a
   reader who can't stand the character can still act on it.
 - Certainty is unchanged: the voice never softens "will fail" into a maybe, or turns a note into a
   demand.

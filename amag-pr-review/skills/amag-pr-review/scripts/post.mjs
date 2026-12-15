@@ -50,7 +50,7 @@ export function reviewProblems(w) {
   if (!verified && !nothingToVerify && !problems.includes('verify failed')) problems.push('verify failed: no verified.json');
   if (nonEmpty(readJson(join(w, 'contested.json'), [])) && !(has('recheck.json') && has('verified-orig.json')) && !problems.includes('recheck failed'))
     problems.push('recheck failed: contested findings were never applied');
-  const postable = (verified?.findings ?? []).some(f => f.verdict === 'confirmed' && (f.issue || f.fix));
+  const postable = (verified?.findings ?? []).some(f => f.verdict === 'confirmed' && (f.issue || f.criteria?.length));
   if (postable && !has('factcheck.json') && !problems.includes('factcheck failed')) problems.push('factcheck failed: no factcheck.json');
   return problems;
 }

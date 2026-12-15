@@ -115,6 +115,8 @@ test('rowsFromReview maps a finding to a row', () => {
   assert.equal(r.ref, '2026-10-01T00:00:00Z#f1');
   assert.equal(r.category, 'correctness');
   assert.equal(r.summary, 'the thing breaks.');
+  const [c] = rowsFromReview(review('2026-10-01T00:00:00Z', [finding({ text: '**Claim:** the thing breaks.\n\n**Risk:** it fails.' })]), 'judge-r1', 'c1');
+  assert.equal(c.summary, 'the thing breaks.');
   assert.equal(r.outcome, 'fixed');
   assert.equal(r.reason, 'done in a.cs:3');
   assert.equal(r.step, 'unknown');

@@ -25,7 +25,10 @@ rules:
       failure: Anything after the first await throws; with no Task to carry it, the exception is raised on the thread pool or the sync context and terminates the process, while the caller has already moved on.
       issue: "`async void` on a method that isn't an event handler: callers can't await it or see its exceptions."
       impact: An exception after its first await crashes the process, and callers carry on before its work has finished.
-      fix: Return `Task` and await it at each call site; keep `async void` only for event handlers.
+      title: Unawaitable async void
+      criteria:
+        - Callers can await the method and see its exceptions.
+        - "`async void` stays only on event handlers."
 
   - id: throw-caught-exception-variable
     languages: [csharp]
@@ -45,7 +48,9 @@ rules:
       claim: "`throw ex;` replaces the exception's stack trace with this line."
       issue: "`throw` of the caught exception variable resets the stack trace to this catch block."
       impact: Logs and crash reports point here instead of at the code that actually failed.
-      fix: Use a bare `throw;` to rethrow, or wrap it as the inner exception of a new one.
+      title: Rethrow loses stack trace
+      criteria:
+        - A rethrown exception keeps its original stack trace.
 
   - id: httpclient-per-call
     languages: [csharp]
@@ -69,7 +74,9 @@ rules:
       failure: The method runs often under load; each call opens a new connection whose socket lingers after the client is disposed, until the host runs out of ephemeral ports and requests fail with SocketException.
       issue: "`new HttpClient()` inside a method opens a fresh connection pool on every call."
       impact: Under load the host runs out of sockets and outgoing requests fail.
-      fix: Use one shared `HttpClient`, or `IHttpClientFactory`, for the life of the service.
+      title: HttpClient created per call
+      criteria:
+        - Calls reuse one connection pool for the life of the service.
 
   - id: empty-catch
     languages: [csharp]
@@ -87,7 +94,10 @@ rules:
       claim: An empty catch block swallows the failure with no log and no handling.
       issue: An empty `catch` swallows every exception the `try` throws.
       impact: A failure here leaves no trace, so the caller carries on with a half-done operation.
-      fix: Catch only the exception you expect, and log it or handle it; let the rest propagate.
+      title: Swallowed exceptions
+      criteria:
+        - Unexpected exceptions reach the caller.
+        - An expected failure is logged or handled.
 
   - id: regex-dollar-anchor
     languages: [csharp]
@@ -111,7 +121,10 @@ rules:
       claim: In .NET, a pattern ending in `$` also matches before a trailing newline, so "value\n" passes.
       issue: The pattern ends in `$`, which in .NET also matches just before a final newline.
       impact: A value with a trailing newline passes validation and reaches storage or a protocol unchanged.
-      fix: End the pattern with `\z`, and wrap a top-level alternation in a group so both ends anchor it.
+      title: Trailing newline passes validation
+      criteria:
+        - A value with a trailing newline fails validation.
+        - Every alternative is anchored at both ends.
 
   - id: blocking-on-task
     languages: [csharp]
@@ -310,7 +323,9 @@ rules:
       failure: A value that reaches this string contains a single quote followed by SQL; the database runs it as part of the statement.
       issue: The SQL is built by concatenating or interpolating values into the command text instead of passing them as parameters.
       impact: A value with a quote in it can change or extend the statement, from a failed query up to reading or changing other rows.
-      fix: Keep the SQL text constant and pass each value with `Parameters.AddWithValue` (or `FromSqlInterpolated` in EF).
+      title: SQL built from values
+      criteria:
+        - The SQL text is constant and every value goes in as a parameter.
 
   - id: logging-formatter-named-overload
     languages: [csharp]
@@ -328,7 +343,10 @@ rules:
       failure: Logging:Console:FormatterName is set in appsettings; this overload registers its own FormatterName after configuration has bound, so the configured formatter is silently replaced.
       issue: "`AddSimpleConsole`/`AddJsonConsole` sets `FormatterName` after `Logging:Console` has been bound from configuration."
       impact: A formatter chosen in the settings file is ignored, so log output isn't in the format operators configured.
-      fix: Call plain `AddConsole()` and set defaults through `Configure<TFormatterOptions>`, applied only while the option is still unset.
+      title: Configured log formatter overridden
+      criteria:
+        - "A formatter set in `Logging:Console` configuration is the one used."
+        - Defaults set in code apply only while the option is unset.
 
   - id: culture-case-comparison
     languages: [csharp]
@@ -367,7 +385,9 @@ rules:
       claim: "`Count()` enumerates every item, or runs a COUNT on a database query, only to compare with zero."
       issue: "`Count()` compared with zero counts every item when `Any()` stops at the first."
       impact: On a database query or a long lazy sequence this does a full count or scan for a yes/no answer.
-      fix: Use `Any()` (or `!Any()` for the zero case).
+      title: Full count for an emptiness check
+      criteria:
+        - The emptiness check stops at the first item.
 
   - id: whenany-delay-timeout
     languages: [csharp]

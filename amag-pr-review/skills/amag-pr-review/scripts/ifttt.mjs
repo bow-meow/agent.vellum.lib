@@ -35,17 +35,19 @@ export function toCandidates(raw, { prefix = null, read = () => null } = {}) {
       ...base, severity: 'Medium',
       claim: `The LINT.IfChange block at line ${d.line} changed, but its paired code at ${target} wasn't changed in this diff.`,
       failure: `The markers say ${target} must change with this block; after this edit it still holds the old values or logic, so the two sides disagree at runtime.`,
+      title: 'Paired code left unchanged',
       issue: `Lines inside this \`LINT.IfChange\` block changed with no change at \`${target}\`.`,
       impact: 'The code the markers keep in step drifts apart, and the PR pipeline\'s IfThisThenThat Lint step fails.',
-      fix: `Make the matching change at ${target}, or say in the PR why this edit doesn't affect it.`,
+      criteria: [`${target} changes with this block, or the PR says why this edit doesn't affect it.`],
       confidence_reason: 'ifttt-lint: the block has changed lines and the diff has none in the ThenChange target\'s block',
     };
     return {
       ...base, severity: 'Low', failure: '',
       claim: `ifttt-lint: ${d.message}.`,
+      title: 'Broken LINT.IfChange pair',
       issue: `A broken LINT.IfChange/ThenChange pair: ${d.message}.`,
       impact: 'The pairing no longer points at the code it guards, and the PR pipeline\'s IfThisThenThat Lint step fails.',
-      fix: 'Point the ThenChange at where the paired code lives now, close the block, or remove both markers if the pairing is gone.',
+      criteria: ['Every `LINT.IfChange` block is closed and its `ThenChange` points at code that exists, or both markers are gone.'],
       confidence_reason: 'ifttt-lint: a structural check of the markers',
     };
   });

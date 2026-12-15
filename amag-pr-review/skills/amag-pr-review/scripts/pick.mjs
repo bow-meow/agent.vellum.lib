@@ -119,7 +119,7 @@ export function buildPicks({ w, verified, built = [], placed = [], recheck = [],
 
 const cell = s => String(s ?? '').replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim() || '—';
 const POST_AS = { new: 'new', reply: 'reply', 'still-applies': 'still applies', reopen: 'reopen', answer: 'answer', resolve: 'resolve', none: '—' };
-const STATUS = { change: 'change needed', note: 'note' };
+const STATUS = { change: 'must fix', note: 'note' };
 const where = x => (x.path ? `${x.path}${x.line != null ? `:${x.line}` : ''}` : '—');
 const list = xs => (xs.length ? xs.join(', ') : 'none');
 
