@@ -185,3 +185,8 @@ judging an applied one. Each line below comes from a fix of ours that later turn
   format lacks, added so earlier checks pass): it covers a path real input can't take, and hides that
   real input is refused earlier for the wrong reason. When real input can't reach the branch, the
   order of the checks is the finding; build the test from the real producer's output.
+- Redaction added as a fix by masking a secret's parsed value wherever it shows in log text: the
+  line it was read from can hold it in another form (JSON-escaped, encoded), and a mask list kept on
+  one logger misses every later log the value reaches. Withhold the source line, register the value
+  with every sink it can travel to, and refuse the options for which an opt-in protection flag would
+  do nothing.

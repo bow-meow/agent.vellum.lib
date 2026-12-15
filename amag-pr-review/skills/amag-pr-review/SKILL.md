@@ -138,7 +138,9 @@ any you can't find under `## Attachments not read`, so reviewers know a plan exi
 `ticket.md` holds the Jira issue and nothing else. Decisions the user stated this session may follow,
 under `## Decisions the user stated (not from Jira)`, one line each quoting the user (local: plus
 `node $S/scripts/local-findings.mjs decisions $TICKET_DIR/review-findings.prev.json` and
-`node $S/scripts/local-findings.mjs waivers C:/repos/ticket-work/_ledger/waivers.json <repo>...`). Never add your
+`node $S/scripts/local-findings.mjs waivers C:/repos/ticket-work/_ledger/waivers.json <repo>...`, and every
+decision `$TICKET_DIR/HANDOVER.md` records as the user's, quoted with its date, since an earlier session's
+decisions live only there). Never add your
 own design choices or notes on where code lives or why, here or in the summary: reviewers and verify
 drop whatever this file accepts, so an assumption here hides the finding that would question it.
 
