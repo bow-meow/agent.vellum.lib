@@ -44,10 +44,12 @@ No question: the open findings decide it.
 node $S/scripts/post.mjs apply-decision $W     # → {action, done, failed, error, why, status}
 ```
 
-- Request changes: at least one open finding is a High or Medium without a `**Not confirmed:**` line.
-  Open findings carried over from earlier reviews count the same way.
+- Request changes: at least one open finding is on the PR as our comment, whatever its severity or
+  confidence (posted this round, or carried over from an earlier review and still open), or is a High
+  or Medium without a `**Not confirmed:**` line.
 - Hold, with my approval state left as it is (`hold` in the decision says which):
-  - `uncertain`: findings are open, but none of them is a confirmed High or Medium.
+  - `uncertain`: findings are open, but none was posted and none is a confirmed High or Medium (a
+    push-back answer the user chose not to post).
   - `tooling`: a failed post, an uncovered dimension, or verify or recheck failing.
   - `level`: a low-level review with nothing open.
 - Approve: nothing open.

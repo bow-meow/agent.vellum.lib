@@ -96,20 +96,23 @@ export function decision({ items, stillOpen, outcome, problems = [], pr, dryRun 
   const openList = openItems({ items, stillOpen, outcome });
   const open = openList.length;
   const blocking = openList.filter(blocks).length;
+  const postedNs = new Set(outcome.filter(o => o.result === 'posted').map(o => o.n));
+  const posted = openList.filter(it => stillOpen?.includes(it) || postedNs.has(it.n)).length;
+  const changes = blocking + posted > 0;
   const plural = n => `${n} open finding${n === 1 ? '' : 's'}`;
   let hold = holds.length ? 'tooling' : null;
-  if (!hold && open > 0 && !blocking) {
+  if (!hold && open > 0 && !changes) {
     hold = 'uncertain';
-    holds.push(`${plural(open)}, none a confirmed High or Medium`);
+    holds.push(`${plural(open)}, none posted or a confirmed High or Medium`);
   }
   if (!hold && open === 0 && !levelOf(level).approve) {
     hold = 'level';
     holds.push(`a ${levelName(level)}-level review can't approve; review at medium or high to approve`);
   }
-  const action = hold ? 'hold' : blocking ? 'request-changes' : 'approve';
+  const action = hold ? 'hold' : changes ? 'request-changes' : 'approve';
   const why = hold ? `Holding: ${holds.join('; ')}`
-    : blocking ? `Request changes: ${blocking} confirmed High/Medium of ${plural(open)}` : 'Approve: nothing open';
-  const res = { action, hold, why, open, blocking, myState: pr?.myState ?? null, calls: [] };
+    : changes ? `Request changes: ${posted} posted, ${blocking} confirmed High/Medium, of ${plural(open)}` : 'Approve: nothing open';
+  const res = { action, hold, why, open, blocking, posted, myState: pr?.myState ?? null, calls: [] };
   if (!pr) return { ...res, dryRun: true, why: `${why} (no PR)` };
   if (dryRun || pr.mine || (pr.state && pr.state !== 'OPEN')) {
     const reason = pr.mine ? ' (my own PR)' : dryRun ? '' : ` (PR is ${pr.state})`;

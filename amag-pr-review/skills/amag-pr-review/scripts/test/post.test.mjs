@@ -126,7 +126,7 @@ test('decisionCalls per my current state', () => {
 
 test('decision: hold on a failed post or tooling problem, else request changes or approve', () => {
   const d = (outcome, extra = {}) => decision({ items: picks.items, stillOpen: [], outcome, pr, ...extra });
-  assert.deepEqual([d([{ n: 1, result: 'posted' }]).action, d([{ n: 1, result: 'posted' }]).why], ['request-changes', 'Request changes: 1 confirmed High/Medium of 1 open finding']);
+  assert.deepEqual([d([{ n: 1, result: 'posted' }]).action, d([{ n: 1, result: 'posted' }]).why], ['request-changes', 'Request changes: 1 posted, 1 confirmed High/Medium, of 1 open finding']);
   assert.deepEqual(d([{ n: 3, result: 'posted' }]).action, 'approve');
   const h = d([{ n: 1, result: 'failed' }, { n: 3, result: 'posted' }]);
   assert.deepEqual([h.action, h.calls, h.why], ['hold', [], 'Holding: post of 1 failed']);
@@ -138,20 +138,17 @@ test('decision: hold on a failed post or tooling problem, else request changes o
   assert.deepEqual(d([], { pr: { ...pr, myState: 'changes_requested' } }).calls.map(c => c[0]), ['unrequest-changes', 'approve']);
 });
 
-test('decision: only a confirmed High or Medium requests changes; other open findings hold', () => {
+test('decision: any open finding we posted requests changes, whatever its severity; open ones never posted hold', () => {
   const one = fields => decision({ items: [it(1, 'finding', 'new', { status: 'change', ...fields })], stillOpen: [], outcome: [{ n: 1, result: 'posted' }], pr });
-  assert.equal(one({ severity: 'High' }).action, 'request-changes');
-  for (const fields of [{ severity: 'Low' }, { severity: 'Low/nit' }, { severity: 'Medium', unconfirmed: true }, { severity: null }]) {
+  for (const fields of [{ severity: 'High' }, { severity: 'Low' }, { severity: 'Low/nit' }, { severity: 'Medium', unconfirmed: true }, { severity: null }]) {
     const d = one(fields);
-    assert.deepEqual([d.action, d.hold, d.calls], ['hold', 'uncertain', []], JSON.stringify(fields));
+    assert.deepEqual([d.action, d.posted, d.calls.map(c => c[0])], ['request-changes', 1, ['request-changes']], JSON.stringify(fields));
   }
-  assert.match(one({ severity: 'Low' }).why, /^Holding: 1 open finding, none a confirmed High or Medium$/);
-  const mixed = decision({ items: [it(1, 'finding', 'new', { status: 'change', unconfirmed: true }), it(2, 'finding', 'new', { status: 'change' })],
-    stillOpen: [], outcome: [{ n: 1, result: 'posted' }, { n: 2, result: 'posted' }], pr });
-  assert.deepEqual([mixed.action, mixed.blocking, mixed.open], ['request-changes', 1, 2], 'an unconfirmed one beside a confirmed one still requests changes');
-  const carried = decision({ items: [], stillOpen: [{ commentId: 1, severity: 'High' }], outcome: [], pr });
-  assert.equal(carried.action, 'request-changes', 'a carried-over High counts the same');
-  assert.equal(decision({ items: [], stillOpen: [{ commentId: 1, severity: 'High', unconfirmed: true }], outcome: [], pr }).hold, 'uncertain');
+  assert.equal(one({ severity: 'Low' }).why, 'Request changes: 1 posted, 0 confirmed High/Medium, of 1 open finding');
+  const carried = decision({ items: [], stillOpen: [{ commentId: 1, severity: 'Low', unconfirmed: true }], outcome: [], pr });
+  assert.equal(carried.action, 'request-changes', 'a carried-over comment of ours still open counts as posted');
+  const unposted = decision({ items: [it(1, 'answer', 'answer', { severity: 'Low' })], stillOpen: [], outcome: [{ n: 1, result: 'declined' }], pr });
+  assert.deepEqual([unposted.action, unposted.hold, unposted.why], ['hold', 'uncertain', 'Holding: 1 open finding, none posted or a confirmed High or Medium']);
   assert.equal(decision({ items: [], stillOpen: [], outcome: [], pr, level: 'low' }).hold, 'level');
 });
 
