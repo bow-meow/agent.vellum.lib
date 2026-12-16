@@ -130,7 +130,10 @@ note. Show its `notes`. Then the **ticket**, which only you can read: with `tick
 read it with the Atlassian MCP (`getAccessibleAtlassianResources` for the cloud id, then
 `getJiraIssue`, including comments and attachments). Write the full issue (summary, description,
 acceptance criteria, repro steps, comments, linked issues) to `$W/ticket.md` and a 3-line summary to
-`$W/ticket-summary.txt`. No ticket → write neither; the terminal says "none found". The MCP lists
+`$W/ticket-summary.txt`. No `ticketKey` → write neither; the terminal says "none found". A
+`ticketKey` that isn't a readable issue (not found, no access, the MCP down) → write the reason to
+`$W/ticket-none.txt` instead and show it on the Ticket line: `dispatch.mjs` refuses to run while a key
+has neither file. The MCP lists
 attachments but can't fetch their content: in local mode, look for each by file name in the ticket
 folder (often a `plans/` subfolder) and append it under `## Attachment: <name> (from <path>)`. List
 any you can't find under `## Attachments not read`, so reviewers know a plan exists that they can't see.

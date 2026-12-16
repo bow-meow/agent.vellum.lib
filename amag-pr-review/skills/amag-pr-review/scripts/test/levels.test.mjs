@@ -59,6 +59,7 @@ function workDir(level, changed = 300) {
   }));
   writeFileSync(join(w, 'context.json'), JSON.stringify({ changed, styles: 0, languages: ['csharp-dotnet'], sql: false, ticketKey: 'SYM-9' }));
   writeFileSync(join(w, 'context.diff'), diff);
+  writeFileSync(join(w, 'ticket-none.txt'), 'SYM-9 not found');
   return w;
 }
 

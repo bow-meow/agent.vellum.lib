@@ -124,6 +124,7 @@ function workDir(level) {
     repos: [{ name: 'r', clone: join(w, 'wt'), wt: join(w, 'wt'), dest: 'master', mb: 'a', head: null, diff: join(w, 'context.diff') }] }));
   writeFileSync(join(w, 'context.json'), JSON.stringify({ changed: 301, styles: 0, languages: ['csharp-dotnet'], sql: true, ticketKey: 'SYM-9' }));
   writeFileSync(join(w, 'context.diff'), d);
+  writeFileSync(join(w, 'ticket-none.txt'), 'SYM-9 not found');
   return w;
 }
 

@@ -274,6 +274,7 @@ export function loadWork(w, { skillDir = OWN_SKILL_DIR, fixFindings = null } = {
   if (!repoList?.length) throw new Error(`no repos: ${w}/repos.json is missing or empty`);
   const deps = Object.fromEntries(repoList.map(r => [r.name, readJson(at(`deps-${r.name}.json`), [])]));
   const ticket = has('ticket.md');
+  const ticketNone = has('ticket-none.txt');
   const mode = repos?.mode ?? 'local';
   const prDescription = mode === 'pr' && has('pr-description.md');
   const files = re => listW(W, re).map(n => `${w}/${n}`);
@@ -282,7 +283,7 @@ export function loadWork(w, { skillDir = OWN_SKILL_DIR, fixFindings = null } = {
     pr: repos?.pr ?? null,
     reReview: readJson(at('scope.json'), null)?.gone === false,
     ticketKey: ctx.ticketKey ?? repos?.ticketKey ?? null,
-    ticket, prDescription,
+    ticket, ticketNone, prDescription,
     ticketSummary: ticket && has('ticket-summary.txt') ? oneLine(readFileSync(at('ticket-summary.txt'), 'utf8')) || 'none' : 'none',
     ticketFile: ticket ? winPath(`${w}/ticket.md`) : 'none',
     prDescriptionFile: prDescription ? winPath(`${w}/pr-description.md`) : 'none',
@@ -302,6 +303,14 @@ export function loadWork(w, { skillDir = OWN_SKILL_DIR, fixFindings = null } = {
     },
     optional: n => (has(n) ? `${w}/${n}` : 'none'),
   };
+}
+
+// Only the orchestrator can read Jira (Atlassian MCP), so without this a skipped fetch shows up as nothing
+// more than reviewers being told the ticket is `none`.
+export function requireTicket({ w, ticketKey, ticket, ticketNone }) {
+  if (!ticketKey || ticket || ticketNone) return;
+  throw new Error(`context.json names ${ticketKey} but ${w}/ticket.md is missing: read the issue (SKILL.md step 4) and write ticket.md, `
+    + `or write why it can't be read to ${w}/ticket-none.txt`);
 }
 
 function readTemplate(skillDir, name) {
@@ -419,6 +428,7 @@ export function checkTriage(out, { reviewers, runs, hints }) {
 
 export function triage(w, opts = {}) {
   const env = loadWork(w, opts);
+  requireTicket(env);
   const files = parseDiff(readFileSync(join(env.W, 'context.diff'), 'utf8'));
   const changed = Number.isFinite(env.changed) ? env.changed : stats(files).changed;
   if (changed < SMALL) return { skip: true, why: `under ${SMALL} changed lines: the combined reviewer reads everything` };
@@ -566,6 +576,7 @@ function loadTriage(W) {
 
 export function reviewers(w, opts = {}) {
   const env = loadWork(w, opts);
+  requireTicket(env);
   const template = readTemplate(env.skillDir, 'reviewer');
   const whole = `${env.w}/context.diff`;
   let changed = env.changed;
@@ -693,6 +704,7 @@ const candidateNames = W => listW(W, /^cand-.+\.json$/);
 
 export function verify(w, { pluginsDir = join(homedir(), '.claude', 'plugins'), ...opts } = {}) {
   const env = loadWork(w, opts);
+  requireTicket(env);
   const cands = candidateNames(env.W);
   const hasPrevious = existsSync(join(env.W, 'previous-recheck.json'));
   if (nothingToVerify(cands.map(n => readJson(join(env.W, n), undefined)), hasPrevious)) return { skip: true };

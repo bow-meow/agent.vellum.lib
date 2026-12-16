@@ -8,7 +8,7 @@ import {
   fill, roster, agentName, checklistFiles, languagesOf, extraMaterial, repoLines, formatLines, reviewerSlots,
   coverageOf, coverageStep, nothingToVerify, addUsage, findHumanizer, winPath, defaultDest, haveSlugs,
   reviewers, coverage, failed, usage, verify, recheck, fixReview, needs, needsAnswer, DOCS_ONLY, EXTRA_RULES,
-  extraRules, PROSE_REVIEWER_MIN,
+  extraRules, PROSE_REVIEWER_MIN, triage,
 } from '../dispatch.mjs';
 
 const SKILL = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
@@ -224,16 +224,16 @@ function fileDiff(path, added) {
   return lines.join('\n');
 }
 
-function workDir({ mode = 'pr', changed = 50, diff, ticket = true, level, extra = {} } = {}) {
+function workDir({ mode = 'pr', changed = 50, diff, ticket = true, ticketKey = ticket ? 'SYM-9' : null, level, extra = {} } = {}) {
   const w = mkdtempSync(join(tmpdir(), 'dispatch-w-'));
   const wt = join(w, 'wt');
   writeFileSync(join(w, 'repos.json'), JSON.stringify({
     mode, dryRun: false, level,
     pr: mode === 'pr' ? { ws: 'amag-engineering', repo: 'symmetryclassic', id: 42, title: 'Add {{thing}}' } : null,
-    ticketKey: 'SYM-9', ticketDir: null,
+    ticketKey, ticketDir: null,
     repos: [{ name: 'symmetryclassic', ws: 'amag-engineering', repo: 'symmetryclassic', clone: wt, wt, dest: 'release/11.1.0', mb: 'abc', head: 'def', diff: join(w, 'context.diff') }],
   }));
-  writeFileSync(join(w, 'context.json'), JSON.stringify({ changed, styles: 0, languages: ['csharp-dotnet'], sql: false, ticketKey: 'SYM-9', ...extra }));
+  writeFileSync(join(w, 'context.json'), JSON.stringify({ changed, styles: 0, languages: ['csharp-dotnet'], sql: false, ticketKey, ...extra }));
   writeFileSync(join(w, 'context.diff'), diff ?? fileDiff('src/A.cs', 3));
   if (ticket) {
     writeFileSync(join(w, 'ticket.md'), '# SYM-9');
@@ -278,6 +278,14 @@ test('reviewers splits a diff over 1000 lines into chunks and points each chunk 
   const reg = readFileSync(out.find(o => o.agent === 'regression-1').promptFile, 'utf8');
   assert.match(reg, /Mode: PR mode \(#42\)\n/);
   assert.match(reg, /PR description: `none`/);
+});
+
+test('triage, reviewers and verify refuse a ticket key with no ticket.md until ticket-none.txt says why', () => {
+  const w = workDir({ ticket: false, ticketKey: 'SYM-9', changed: 500 });
+  writeFileSync(join(w, 'cand-x.json'), JSON.stringify([{ id: 'x-1' }]));
+  for (const run of [triage, reviewers, verify]) assert.throws(() => run(w, { skillDir: SKILL }), /names SYM-9 but .*ticket\.md is missing/);
+  writeFileSync(join(w, 'ticket-none.txt'), 'SYM-9 not found in Jira');
+  assert.equal(reviewers(w, { skillDir: SKILL }).some(o => o.agent === 'ticket-fit'), false);
 });
 
 test('coverage counts rounds per agent and records the agent as uncovered after two', () => {
