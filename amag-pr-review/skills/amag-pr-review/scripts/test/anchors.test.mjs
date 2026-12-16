@@ -165,6 +165,12 @@ test('formattingOnly: re-indent, reflow and line endings are formatting; a chang
   assert.equal(formattingOnly([' keep']), false);
 });
 
+test('formattingOnly: lines moved past unchanged context are a change, not a reflow', () => {
+  const moved = ['+{{~ end ~}}', '+{{~ end ~}}', ' {{~ if errText ~}}', ' - {{ line }}', ' {{~ end ~}}', '-{{~ end ~}}', '-{{~ end ~}}'];
+  assert.equal(formattingOnly(moved), false);
+  assert.equal(formattingOnly([' keep', '-foo(a,', '-    b);', '+foo(a, b);', ' keep']), true);
+});
+
 test('dropFormattingOnly drops formatting hunks, empty files and nothing else, and the result still parses', () => {
   const diff = [
     'diff --git a/a.cs b/a.cs', 'index 1..2 100644', '--- a/a.cs', '+++ b/a.cs',

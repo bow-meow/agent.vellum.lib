@@ -113,11 +113,13 @@ export const isGenerated = f =>
 const WHITESPACE_MATTERS = /\.(py|ya?ml|mk)$|(^|\/)(Makefile|GNUmakefile)$/i;
 const words = lines => lines.map(l => l.slice(1)).join(' ').split(/\s+/).filter(Boolean).join(' ');
 
-// A hunk whose removed and added lines hold the same words in the same order only re-indents, reflows,
-// or changes line endings. Splitting on whitespace keeps "a b" and "ab" apart.
+// A hunk whose old and new sides hold the same words in the same order only re-indents, reflows,
+// or changes line endings. Splitting on whitespace keeps "a b" and "ab" apart. The sides include the
+// context lines, so moving lines past unchanged ones (e.g. a closing `end`) is not formatting.
 export function formattingOnly(hunk) {
-  const removed = hunk.filter(l => l[0] === '-'), added = hunk.filter(l => l[0] === '+');
-  return removed.length + added.length > 0 && words(removed) === words(added);
+  const changed = hunk.filter(l => l[0] === '-' || l[0] === '+');
+  const side = mark => hunk.filter(l => l[0] === ' ' || l[0] === mark);
+  return changed.length > 0 && words(side('-')) === words(side('+'));
 }
 
 // Drops formatting-only hunks from a git diff, and a file's whole entry when nothing else is left in it
