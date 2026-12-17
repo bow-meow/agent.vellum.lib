@@ -8,6 +8,14 @@
   the change touches: check every exit clears it, the normal path as well as the error path, and that
   a throw between the set and a step that must run (a restore, an unlock) can't skip that step for
   good. One left set makes every later call return early, often with nothing logged.
+- Process-wide state (an environment variable, the working directory, the current culture) set for
+  one call or child process and reset after it: the reset belongs in a `finally`, and must restore
+  the previous value rather than clear it. Otherwise a throw leaves the setting in the caller's
+  session, and a value the caller had set is lost.
+- Recovery state a later run relies on (a leftover record, a marker, a checkpoint) kept in a store
+  that discards old entries (a max age, a TTL, a size cap): past that limit recovery silently
+  stops. Check the limit against how late the next run can come, and what that run does with
+  leftovers it no longer has a record for.
 - A safety check before a destructive action (drop, restore over, delete, overwrite) that inspects
   only some of what the action destroys (one database of the set it drops, one file of a folder it
   clears): check it covers every object the action touches, read from the code that does the destroying.

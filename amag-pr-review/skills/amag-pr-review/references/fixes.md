@@ -15,6 +15,10 @@ turned out wrong.
 
 ## Don't suggest
 
+- Dropping a cause from a diagnostic hint because that cause can also come from something else (a
+  timeout that may mean misconfiguration or a stall): the dropped cause then gets only the generic
+  failure. Keep it and word the hint conditionally ("if X, then do Y").
+
 - A default set through a convenience overload that also pins a value configuration is meant to
   choose (one that registers a formatter, provider or endpoint after configuration has bound): the
   configured choice is silently replaced. Suggest the form that fills the default only while the option

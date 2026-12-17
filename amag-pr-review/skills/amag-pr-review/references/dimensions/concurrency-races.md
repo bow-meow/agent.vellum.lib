@@ -77,6 +77,9 @@ Races are subtle: name the exact interleaving (thread/request/message A does X, 
   - State changes racing a panel reconnect, re-onboard, or controller refresh.
 - **Filesystem / process**: TOCTOU (exists-then-open), two service instances starting at once, temp
   files with fixed names.
+- **Bounded waits**: a change that puts a timeout on the calls it writes but, on the same path, calls
+  helpers (shared or pre-existing) that make the same kind of call with none. Follow each helper the
+  changed code calls: one unbounded call there still hangs the path the change meant to bound.
 
 ## Severity hints
 - A race with a concrete, reachable interleaving that corrupts data or duplicates records → High/Medium.

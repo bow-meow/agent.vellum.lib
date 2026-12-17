@@ -81,6 +81,9 @@ kept), and what a loosened rule already let through.
   that point has (a control on a page the test opens, a record it creates mid-test) with no check that
   the state exists: when the test fails early, the teardown fails as well and adds a second error on
   top of the real one. Guard the step on that state being present.
+- **A test expecting a refusal that asks for a side effect it never asserts** (approve, publish,
+  overwrite, send on success): if the refusal regresses, the request goes through with that side
+  effect, and it can destroy state teardown cannot restore. Ask only for what the assertion needs.
 - **Assertions that depend on the machine** (screen or window size, display scale, locale, time zone,
   installed fonts, core count) where nothing in the test or its harness sets that value: a README
   requirement or a comment naming the value doesn't set it, so the test fails, or passes for the wrong
