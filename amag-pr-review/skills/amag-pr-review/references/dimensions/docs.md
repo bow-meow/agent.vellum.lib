@@ -9,7 +9,10 @@ check each claim against the code wherever it lives, not only the code next to i
   with the table in both directions. A new path returning an existing code under a new cause, or a
   parser accepting a form the table and help text leave out, is a finding.
 - One fact kept in several places (command-line help, README table, doc comment, parser or
-  validation): they must agree with each other and with the code.
+  validation): they must agree with each other and with the code. When the change has to edit a
+  count or an enumerated list in prose only to keep it matching a list kept elsewhere ("six" to
+  "eight", a name appended to a sentence), the copy will drift on the next addition: ask to drop it
+  and point at the source list.
 - Unchanged sentences the change makes false: absolute claims ("never asks without the flag", "X is
   unchanged", "is always an error", "never writes Y") in the docs files the change touches and the
   README of each changed project, and the description or doc comment of every field or method whose
